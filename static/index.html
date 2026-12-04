@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<link rel="manifest" href="/manifest.json">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-REF8Q5HCKQ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-REF8Q5HCKQ');
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+</script><meta charset="utf-8"><title>SOLVYAONE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FAF9F7;--bg2:#F0EFEB;--card:#fff;--ink:#141413;--mut:#6b6a66;--line:#e3e1db;--acc:#D97757;--ok:#1f9d55;--bad:#d23c3c;--btn:#141413;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d1b;--bg2:#161614;--card:#262624;--ink:#f3f1ec;--mut:#a3a199;--line:#3a3935;--btn:#f3f1ec;--btnt:#141413;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1d1b;--bg2:#161614;--card:#262624;--ink:#f3f1ec;--mut:#a3a199;--line:#3a3935;--btn:#f3f1ec;--btnt:#141413;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.serif{font-family:Newsreader,Georgia,serif;font-weight:400}
+.screen{display:none;min-height:100%;max-width:520px;margin:0 auto;padding:28px 24px;box-sizing:border-box;flex-direction:column}
+.screen.on{display:flex}
+.logo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:34px}
+.logo svg{width:34px;height:34px}
+h1{font-size:34px;line-height:1.15;margin:0;text-align:center}
+.pill{border:0;border-radius:999px;height:56px;font:600 17px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;background:var(--btn);color:var(--btnt)}
+.pill:disabled{opacity:.35;cursor:not-allowed}
+.field{width:100%;height:56px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:400 17px Inter,sans-serif;padding:0 22px;box-sizing:border-box;text-align:center}
+.field:focus,.uwrap:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+.or{display:flex;align-items:center;gap:14px;color:var(--mut);font-weight:600;margin:18px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.small{font-size:13.5px;color:var(--mut);text-align:center;line-height:1.5}
+.small a{color:var(--ink)}
+.err{color:var(--bad);font-size:14px;text-align:center;min-height:20px;margin-top:8px}
+.uwrap{display:flex;align-items:center;border:1.5px solid var(--line);background:var(--card);border-radius:999px;height:60px;padding:0 22px;margin-top:26px}
+.uwrap span{color:var(--mut);font-size:20px}
+.uwrap input{flex:1;border:0;background:none;outline:0;color:var(--ink);font:500 20px Inter,sans-serif;padding-left:4px;min-width:0}
+.status{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;min-height:22px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.st-ok{color:var(--ok)}.st-ok .dot{background:var(--ok)}.st-bad{color:var(--bad)}.st-bad .dot{background:var(--bad)}.st-wait{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:500 14px Inter,sans-serif;cursor:pointer}
+.rules{margin:22px 0 0;padding:16px 18px;border-radius:18px;background:var(--bg2);color:var(--mut);font-size:13.5px;line-height:1.7}
+.top{display:flex;justify-content:space-between;align-items:center}
+.circ{width:52px;height:52px;border-radius:50%;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.circ svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#app{padding:0;background:var(--bg2)}
+.apphead{padding:calc(14px) 18px 14px;display:flex;align-items:center;gap:10px}
+.sheet{flex:1;background:var(--bg);border-radius:32px 32px 0 0;padding:24px 20px;display:flex;flex-direction:column;border:1px solid var(--line);border-bottom:0}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22px}
+.center .logo svg{width:56px;height:56px}
+.plan{background:var(--bg2);border-radius:999px;padding:10px 20px;font-size:14px;color:var(--mut)}.plan b{color:var(--ink)}
+.composer{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:8px;box-shadow:0 0 0 1px var(--line);margin-top:12px}
+.composer input{flex:1;border:0;outline:0;background:none;color:var(--ink);font:400 18px Inter,sans-serif;min-width:0;padding:0 6px}
+.composer .circ{width:48px;height:48px;box-shadow:none;background:var(--bg2)}
+.composer .send{background:var(--btn);color:var(--btnt)}
+.reply{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;text-align:left;font-size:15px;line-height:1.5;max-width:100%}
+.drawer{position:fixed;inset:0;display:none;z-index:20}.drawer.on{display:flex}
+.dpanel{width:min(86%,380px);background:var(--bg2);padding:calc(28px + env(safe-area-inset-top,0px)) 22px 22px;display:flex;flex-direction:column;box-sizing:border-box}
+.dshade{flex:1;background:rgba(0,0,0,.35)}
+.nav{display:flex;align-items:center;gap:16px;padding:15px 4px;font-size:19px;background:none;border:0;color:var(--ink);cursor:pointer;text-align:left;width:100%;font-family:inherit}
+.nav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sec{color:var(--mut);margin:26px 4px 6px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.badge{background:var(--btn);color:var(--btnt);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+.seg{display:flex;gap:10px;margin-top:12px}.seg button{flex:1;padding:14px 6px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font:500 14px Inter,sans-serif}.seg button.sel{border-color:#2f6fd6;color:#2f6fd6}
+.out{color:#9b2c2c;font-weight:500;background:var(--card);border:0;border-radius:20px;padding:18px;font:500 18px Inter,sans-serif;text-align:left;cursor:pointer;width:100%}
+h2{font-size:30px;margin:6px 0 16px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+.tw{overflow-x:auto}
+[hidden]{display:none!important}
+#app.home{background:var(--bg)}#app.home .sheet{background:none;border:0;border-radius:0}#app.home .apphead .circ{background:none;box-shadow:none}
+.brand{font-size:36px;letter-spacing:.03em;display:flex}.brand span{opacity:0;transform:translateY(14px);animation:bi .6s ease forwards}
+@keyframes bi{to{opacity:1;transform:none}}
+.spin{animation:sp 16s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.brand span{animation:none;opacity:1;transform:none}.spin{animation:none}}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:10px}
+.ub{align-self:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:14px 20px;max-width:80%;font-size:18px}
+.ab{font-size:22px;line-height:1.4}.acts{display:flex;gap:24px;margin-top:10px}.acts button{background:none;border:0;color:var(--ink);cursor:pointer;padding:4px}.acts button.on{color:var(--acc)}.acts svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 16px;white-space:nowrap;font:500 14px Inter,sans-serif;cursor:pointer}.tabs button.sel{background:var(--btn);color:var(--btnt)}
+.gm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}.gm b{font-size:13px;color:var(--acc)}
+.ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:14px;font:400 16px Inter,sans-serif;margin-bottom:10px}
+video{width:100%;border-radius:18px;background:#000;max-height:300px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.stats .card{margin:0}.stats b{font-size:28px;display:block}
+.del{border:1px solid var(--line);background:none;color:var(--bad);border-radius:999px;padding:6px 12px;cursor:pointer;font:500 13px Inter,sans-serif}
+
+body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) body.warm{background:linear-gradient(180deg,var(--bg) 40%,#2b2220 100%) fixed}}
+:root[data-theme="dark"] body.warm{background:linear-gradient(180deg,var(--bg) 40%,#2b2220 100%) fixed}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.terms{background:var(--bg);border-radius:28px;padding:22px 20px;box-shadow:0 2px 14px rgba(0,0,0,.07);display:flex;flex-direction:column;gap:22px;margin-top:30px}
+.terms label{display:flex;gap:14px;align-items:flex-start;font:400 19px/1.45 Newsreader,Georgia,serif;cursor:pointer}
+.terms input{appearance:none;flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--card);margin:2px 0 0;cursor:pointer;display:grid;place-items:center}
+.terms input:checked{background:#C15F3C;border-color:#C15F3C}
+.terms input:checked:after{content:"";width:6px;height:12px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.terms a,.alt{color:var(--ink)}
+.alt{display:block;text-align:center;margin:14px 0 4px;font-size:16px;background:none;border:0;text-decoration:underline;cursor:pointer;font-family:inherit;width:100%}
+.ver{text-align:center;color:var(--mut);margin-top:18px;font-size:16px}.ver b{color:var(--ink)}
+.uwrap.big{border:2px solid #C15F3C;border-radius:22px;height:64px;margin-top:28px;background:none}
+.uwrap.big:focus-within{outline:0}
+.composer{padding:8px;gap:8px;margin:12px -8px 0;box-shadow:0 6px 24px rgba(0,0,0,.08),0 0 0 1px var(--line)}
+.composer input{font-size:15px;text-overflow:ellipsis}
+.composer .circ{width:42px;height:42px;flex:none;background:var(--bg2);box-shadow:none;color:var(--ink)}
+.composer .circ.send{background:var(--btn);color:var(--btnt)}
+.composer .circ.on{background:var(--acc);color:#fff}
+</style></head><body>
+
+<!-- LOGIN -->
+<section class="screen" id="login">
+ <div class="logo serif" style="margin-top:6px"><svg class="star"></svg>SOLVYAONE</div>
+ <div style="flex:1;display:flex;align-items:center;justify-content:center">
+  <svg viewBox="0 0 300 260" width="250" aria-hidden="true"><path d="M20 118c-4-22 2-42 12-44M42 120c-3-22 2-44 12-48M64 116c0-20 6-38 16-42" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M90 96c10 16 4 36 18 42 18 6 28-14 34-34 6-20-2-34 22-56 12-12 36-10 40-26M178 62c-16 18-34 24-14 46 14 16 26 34 8 50-14 14-34 20-68 14-24-8-38-30-18-46" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" fill="none" transform="translate(30,30)"/><circle cx="108" cy="70" r="20" fill="var(--acc)"/></svg>
+ </div>
+ <h1 class="serif" style="font-size:36px">Connect. Learn.<br>Solve. Grow.</h1>
+ <div style="height:48px"></div>
+ <button class="pill" id="gbtn"><svg width="22" height="22" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 010-9.2l-7.9-6.2a24 24 0 000 21.6l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+ <div class="or">OR</div>
+ <input class="field" id="email" type="email" placeholder="Enter your email" autocomplete="email" enterkeyhint="go">
+ <div class="err" id="lerr"></div>
+ <p class="small" style="margin-top:10px">By continuing, you agree to SOLVYAONE’s <a href="#">Terms</a> and <a href="#">Usage Policy</a>, and acknowledge our <a href="#">Privacy Policy</a>.</p>
+ <p class="small"><a href="#admin">Open admin</a></p><p class="small" style="font-size:12px;margin-top:4px">Founder &amp; Developed by Prathmesh Chindhe</p>
+</section>
+
+<!-- TERMS -->
+<section class="screen" id="terms">
+ <div class="mid">
+  <h1 class="serif" style="font-size:40px">Let’s create your account</h1>
+  <p class="serif small" style="font-size:21px;margin:14px 0 0">A few things to review before getting started</p>
+  <div class="terms">
+   <label><input type="checkbox" id="t1" checked><span>I agree to SOLVYAONE’s <a href="#">Terms</a> and <a href="#">Usage Policy</a> and confirm that I am at least 18 years of age.</span></label>
+   <label><input type="checkbox" id="t2" checked><span>I consent to collection and use of my personal information in accordance with the <a href="#">Privacy Policy</a>.</span></label>
+   <label><input type="checkbox" id="t3" checked><span>Subscribe to occasional promotional emails and notifications. You can opt out any time. (optional)</span></label>
+  </div>
+ </div>
+ <button class="pill" id="tcont" style="margin-top:24px">Continue</button>
+ <div class="ver">Email verified as <b class="vem"></b></div>
+ <button class="alt" id="tdiff">Use a different email</button>
+</section>
+
+<!-- USERNAME -->
+<section class="screen" id="uname">
+ <div class="mid">
+  <h1 class="serif" style="font-size:40px">Choose your username</h1>
+  <p class="serif small" style="font-size:21px;margin:14px 0 0">SOLVYAONE will use this to identify you</p>
+  <div class="uwrap big"><span>@</span><input id="un" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter username" aria-label="Username"></div>
+  <div class="status" id="ust" aria-live="polite" style="justify-content:center"></div>
+  <div class="chips" id="sug" style="justify-content:center"></div>
+  <div class="rules">3–20 characters. Letters, numbers and underscore only.<br>Not case-sensitive: @Prathmesh and @prathmesh are the same.<br>One username per account.</div>
+ </div>
+ <button class="pill" id="cont" disabled style="margin-top:24px">Continue</button>
+ <div class="err" id="uerr"></div>
+ <div class="ver" style="margin-top:6px">Email verified as <b class="vem"></b></div>
+ <button class="alt" id="udiff">Use a different email</button>
+</section>
+
+<!-- APP -->
+<section class="screen" id="app">
+ <div class="apphead"><button class="circ" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg></button><span class="serif" style="font-size:22px;flex:1" id="vtitle"></span><button class="chip" id="gtop" hidden style="display:flex;align-items:center;gap:8px;margin-left:auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Groups &amp; Communities</button><button class="circ" id="xbtn" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div class="sheet" id="sheet"></div>
+</section>
+<div class="drawer" id="drawer"><div class="dpanel">
+ <div class="logo serif" style="justify-content:flex-start;font-size:30px;margin-bottom:22px">SOLVYAONE</div>
+ <button class="nav" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+ <button class="nav" data-v="groups"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Groups &amp; Communities</button>
+ <button class="nav" data-v="connect"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>Instant Connect</button>
+ <button class="nav" data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></svg>Solvya AI</button>
+ <div style="flex:1"></div>
+ <p class="small" style="font-size:12px;text-align:left;margin:0 4px 8px">Founder &amp; Developed by Prathmesh Chindhe</p>
+ <button class="nav" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</button>
+</div><div class="dshade" id="dshade"></div></div>
+
+<!-- ADMIN -->
+<section class="screen" id="admin" style="max-width:none;padding:0"><iframe id="adf" title="SOLVYAONE Admin" style="border:0;width:100%;height:100vh;display:block"></iframe><button class="circ xb" id="axit" aria-label="Exit admin" style="position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 4px 16px rgba(0,0,0,.25)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>
+
+
+<script>
+(function(){
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+// star logo
+const star='<g stroke="#D97757" stroke-width="2.4" stroke-linecap="round">'+Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,l=i%2?13:18;return`<line x1="${24+4*Math.cos(a)}" y1="${24+4*Math.sin(a)}" x2="${24+l*Math.cos(a)}" y2="${24+l*Math.sin(a)}"/>`}).join('')+'</g>';
+$$('.star').forEach(s=>{s.setAttribute('viewBox','0 0 48 48');s.innerHTML=star});
+
+/* ===== "SERVER" LAYER =====
+   Demo: stored in this browser. In production every function below becomes a
+   Supabase RPC/Edge Function; uniqueness is enforced by the DB index (see SQL). */
+let mem={users:[],session:null,theme:'system'};
+const store={get(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const dbLoad=()=>store.get('sv_db')||mem.users, dbSave=u=>{mem.users=u;store.set('sv_db',u)};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const RESERVED=['admin','solvyaone','solvya','support','root','official','help'];
+const server={
+ validate(n){if(n.length<3)return'Use at least 3 characters.';if(n.length>20)return'Maximum 20 characters.';if(!/^[A-Za-z0-9_]+$/.test(n))return'Only letters, numbers and underscore.';if(RESERVED.includes(n.toLowerCase()))return'This username is reserved.';return''},
+ async check(n){const e=this.validate(n);if(e)return{ok:false,reason:e};try{const r=await fetch('/api/auth/check-username?username='+encodeURIComponent(n));if(r.ok)return await r.json();}catch(x){}const t=dbLoad().some(u=>u.username_lower===n.toLowerCase());return t?{ok:false,reason:'taken'}:{ok:true}},
+ async suggest(n){const b=n.replace(/[^A-Za-z0-9_]/g,'').slice(0,12)||'user',r=()=>Math.floor(100+Math.random()*900);const c=[b+r(),b+'_official',b+'_solvya',b+'_'+r()].map(x=>x.slice(0,20));const out=[];for(const x of c){if(!dbLoad().some(u=>u.username_lower===x.toLowerCase()))out.push(x)}return out.slice(0,4)},
+ async claim(email,n){const e=this.validate(n);if(e)return{error:e};try{const r=await fetch('/api/auth/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,username:n})});const d=await r.json();if(!r.ok)return{error:d.detail||'Username Already Taken'};const db=dbLoad().filter(u=>u.email!==email).concat(d.user);dbSave(db);return{user:d.user}}catch(x){}const db=dbLoad();
+  const me=db.find(u=>u.email===email);if(me&&me.username)return{error:'This account already has a username.'};
+  if(db.some(u=>u.username_lower===n.toLowerCase()))return{error:'Username Already Taken'}; // UNIQUE index in production
+  const user={id:'usr_'+Math.random().toString(36).slice(2,10),email,username:n,username_lower:n.toLowerCase(),created:Date.now()};
+  dbSave(db.filter(u=>u.email!==email).concat(user));inbox({t:'user',v:n,e:email});return{user}},
+ signin(email){const u=dbLoad().find(x=>x.email===email);return u||null}
+};
+
+/* ===== NAV ===== */
+function show(id){document.body.classList.toggle('warm',id==='terms'||id==='uname');$$('.vem').forEach(e=>e.textContent=mem.session||'');$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+let me=null;
+function route(){
+ if(location.hash==='#admin'){show('admin');renderAdmin();return}
+ const em=mem.session||store.get('sv_session');
+ if(!em){show('login');return}
+ mem.session=em;const u=server.signin(em);
+ if(u&&u.username&&((store.get('sv_admin')||{}).users||[]).some(x=>x.ban&&String(x.n).toLowerCase()===u.username.toLowerCase())){mem.session=null;store.set('sv_session',null);show('login');$('#lerr').textContent='This account is suspended by SOLVYAONE admin.';return}
+ if(u&&u.username){me=u;show('app');view(curView)}else if(!store.get('sv_terms_'+em)){show('terms')}else{show('uname');setTimeout(()=>$('#un').focus(),50)}
+}
+window.addEventListener('hashchange',route);
+
+/* ===== LOGIN ===== */
+function login(email){
+ if(!/^\S+@\S+\.\S+$/.test(email)){$('#lerr').textContent='Enter a valid email address.';return}
+ $('#lerr').textContent='';mem.session=email.toLowerCase();store.set('sv_session',mem.session);location.hash='';route()
+}
+$('#gbtn').onclick=()=>login('you@gmail.com');
+$('#email').addEventListener('keydown',e=>{if(e.key==='Enter')login(e.target.value.trim())});
+
+
+/* ===== TERMS ===== */
+const chkT=()=>{$('#tcont').disabled=!($('#t1').checked&&$('#t2').checked)};
+$('#t1').onchange=$('#t2').onchange=chkT;
+$('#tcont').onclick=()=>{store.set('sv_terms_'+mem.session,{at:Date.now(),promo:$('#t3').checked});route()};
+const diff=()=>{mem.session=null;store.set('sv_session',null);$('#email').value='';route()};
+$('#tdiff').onclick=diff;$('#udiff').onclick=diff;
+/* ===== USERNAME ===== */
+let tok=0,okName='';
+const un=$('#un'),ust=$('#ust');
+function setSt(c,t){ust.className='status '+c;ust.innerHTML='<span class="dot"></span>'+t}
+un.addEventListener('input',async()=>{
+ const v=un.value.replace(/\s/g,'');un.value=v;okName='';$('#cont').disabled=true;$('#sug').innerHTML='';$('#uerr').textContent='';
+ if(!v){ust.className='status';ust.innerHTML='';return}
+ const my=++tok;setSt('st-wait','Checking…');
+ const r=await server.check(v);if(my!==tok)return;
+ if(r.ok){okName=v;setSt('st-ok','Username Available');$('#cont').disabled=false}
+ else if(r.reason==='taken'){setSt('st-bad','Username Already Taken');const s=await server.suggest(v);if(my!==tok)return;
+  $('#sug').innerHTML=s.map(x=>`<button class="chip" data-s="${x}">@${x}</button>`).join('')}
+ else setSt('st-bad',r.reason)
+});
+$('#sug').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){un.value=b.dataset.s;un.dispatchEvent(new Event('input'))}});
+$('#cont').onclick=async()=>{
+ $('#cont').disabled=true;const r=await server.claim(mem.session,okName);
+ if(r.error){$('#uerr').textContent=r.error+'. Pick another one.';un.dispatchEvent(new Event('input'));return}
+ me=r.user;curView='home';show('app');view('home')
+};
+
+/* ===== MAIN SITE ===== */
+let curView='home';
+const titles={home:'',groups:'Groups & Communities',connect:'Instant Connect',ai:'Solvya AI',settings:'Settings'};
+const ic={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>'};
+function greet(){const h=new Date().getHours();return h<12?'Morning':h<17?'Afternoon':'Evening'}
+function view(v){if(newView(v))return;
+ curView=v;$('#vtitle').textContent=titles[v];const s=$('#sheet');
+ if(v==='home'){s.innerHTML=`<div class="center"><svg class="star" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><h1 class="serif" style="font-size:32px">${greet()}, @${me.username}.<br>How are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div class="reply" id="rep" hidden></div></div>
+  <div class="composer"><button class="circ" aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="q" placeholder="Ask SOLVYAONE anything" enterkeyhint="send"><button class="circ send" id="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>`;
+  const send=()=>{const q=$('#q').value.trim();if(!q)return;const r=$('#rep');r.hidden=false;r.textContent='Solvya AI will answer here once the AI API key is connected on the server. Your question: “'+q+'”';$('#q').value=''};
+  $('#go').onclick=send;$('#q').onkeydown=e=>{if(e.key==='Enter')send()}}
+ else if(v==='groups'){s.innerHTML=['Student Groups','Society Groups','Public Communities'].map(t=>`<div class="card"><b>${t}</b><p class="small" style="text-align:left;margin:6px 0 0">Chat, calls, invite links and QR codes arrive in the next phase.</p></div>`).join('')}
+ else if(v==='connect'){let others=dbLoad().filter(u=>u.username&&u.id!==me.id);s.innerHTML=`<h2 class="serif">Find people</h2><div class="composer" style="margin:0 0 14px"><input id="sq" placeholder="Search @username"></div><div id="sr"></div>`;
+  const draw=()=>{const q=$('#sq').value.replace(/^@/,'').toLowerCase();const r=others.filter(u=>u.username_lower.includes(q));$('#sr').innerHTML=r.length?r.map(u=>`<div class="card row"><b>@${u.username}</b><span class="small">solvyaone.online/@${u.username}</span></div>`).join(''):'<p class="small">No users found yet.</p>'};
+  fetch('/api/users/search').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.users){others=d.users.filter(u=>u.username_lower!==me.username_lower);draw()}}).catch(()=>{});
+  $('#sq').oninput=draw;draw()}
+ else if(v==='ai'){s.innerHTML='<div class="card"><b>Solvya AI</b><p class="small" style="text-align:left;margin:6px 0 0">Connects to the AI API through your server in the next phase.</p></div>'}
+ else if(v==='settings'){s.innerHTML=`<div class="card row"><span>${me.email}</span><span class="badge">Free</span></div>
+  <div class="card"><div class="row"><span>Username</span><b>@${me.username}</b></div><p class="small" style="text-align:left;margin:8px 0 0">solvyaone.com/@${me.username}</p></div>
+  <div class="card"><span>Color mode</span><div class="seg"><button data-t="light">Light</button><button data-t="dark">Dark</button><button data-t="system">System</button></div></div>
+  <button class="out" id="so">Sign out</button>`;
+  const mark=()=>$$('.seg button').forEach(b=>b.classList.toggle('sel',b.dataset.t===mem.theme));mark();
+  $$('.seg button').forEach(b=>b.onclick=()=>{mem.theme=b.dataset.t;const r=document.documentElement;mem.theme==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',mem.theme);mark()});
+  $('#so').onclick=()=>{mem.session=null;store.set('sv_session',null);me=null;curView='home';$('#email').value='';route()}}
+}
+let chat=[],gtab='chat',stream=null;
+const GC=['Student Groups','Society Groups','Public Communities'];
+const gload=()=>store.get('sv_groups')||mem.groups||[],gsave=g=>{mem.groups=g;store.set('sv_groups',g);if(g&&g.length){fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:g[g.length-1]})}).catch(()=>{})}};
+const gget=id=>gload().find(g=>g.id===id);
+const gupd=(id,fn)=>{const a=gload();const tgt=a.find(x=>x.id===id);if(tgt){fn(tgt);mem.groups=a;store.set('sv_groups',a);fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:tgt})}).catch(()=>{})}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+const composer=ph=>`<div class="composer"><button class="circ" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="q" placeholder="Reply or hold to talk" enterkeyhint="send"><button class="circ" id="mic" aria-label="Dictate">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>')}</button><button class="circ send" id="go" aria-label="Voice">${WV}</button></div>`;
+const WV=`<svg viewBox="0 0 24 24"><path d="M4 11v2M8 8v8M12 4v16M16 8v8M20 11v2"/></svg>`,AR=`<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
+function bindComposer(){const q=$('#q'),go=$('#go');let rec=null;
+ const dictate=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){q.placeholder='Voice input is not supported in this browser';return}
+  if(rec){rec.stop();return}rec=new SR();rec.interimResults=true;rec.onresult=e=>{q.value=[...e.results].map(r=>r[0].transcript).join('');sync()};rec.onend=()=>{rec=null;$('#mic').classList.remove('on')};rec.onerror=()=>{q.placeholder='Microphone permission needed'};$('#mic').classList.add('on');rec.start()};
+ const sync=()=>{const t=q.value.trim();go.innerHTML=t?AR:WV;go.setAttribute('aria-label',t?'Send':'Voice')};
+ const send=async()=>{const t=q.value.trim();if(!t){dictate();return}chat.push({r:'u',t},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t,history:chat.slice(-8,-1)})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
+ $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()}}
+function stopMedia(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function newView(v){
+ stopMedia();$('#app').classList.toggle('home',v==='home'||v==='chat');
+ const s=$('#sheet'),t=$('#vtitle');
+ if(v==='home'){chat=[];curView=v;t.textContent='';
+  s.innerHTML=`<div class="center"><svg class="spin" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><div class="brand serif" aria-label="SOLVYAONE">${[...'SOLVYAONE'].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${c}</span>`).join('')}</div><h1 class="serif" style="font-size:25px">${greet()}, how are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div id="annbox" style="width:100%;display:flex;flex-direction:column;gap:8px"></div></div>${composer('Type or hold to talk')}<p class="small" style="font-size:12px;margin:10px 0 0">Founder &amp; Developed by Prathmesh Chindhe</p>`;
+  bindComposer();drawAnn();return true}
+ if(v==='chat'){curView=v;t.textContent=chat[0].t.slice(0,24);
+  const ac=`<button data-a="copy" aria-label="Copy">${I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>')}</button><button data-a="up" aria-label="Good">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="dn" aria-label="Bad" style="transform:rotate(180deg)">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="re" aria-label="Retry">${I('<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>')}</button>`;
+  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${esc(m.t)}</div>`:`<div class="ab serif">${esc(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
+  bindComposer();$$('.acts button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='copy'){try{navigator.clipboard.writeText(chat[chat.length-1].t)}catch(e){}b.classList.add('on')}else if(a==='re')view('chat');else b.classList.toggle('on')});return true}
+ if(v==='groups'){curView=v;t.textContent='Groups & Communities';
+  s.innerHTML=GC.map((c,i)=>`<button class="card nav" style="display:block;font-size:inherit" data-c="${i}"><b>${c}</b><p class="small" style="text-align:left;margin:6px 0 0">${gload().filter(g=>g.cat===i).length} groups · tap to open</p></button>`).join('');
+  $$('#sheet [data-c]').forEach(b=>b.onclick=()=>catView(+b.dataset.c));return true}
+ return false}
+function catView(i){
+ stopMedia();curView='groups';$('#vtitle').textContent=GC[i];const s=$('#sheet'),L=gload().filter(g=>g.cat===i);
+ s.innerHTML=`<button class="chip" id="bk">← All groups</button><div style="margin-top:14px">${L.map(g=>{const m=g.members.includes(me.username),p=g.reqs.includes(me.username);return `<div class="card row"><div><b>${esc(g.name)}</b><div class="small" style="text-align:left">${g.members.length} members · ${g.priv?'Private':'Public'}</div></div><button class="chip" data-o="${g.id}">${m?'Open':g.priv?(p?'Requested':'Request'):'Join'}</button></div>`}).join('')||'<p class="small">No groups yet. Create the first one.</p>'}</div><div class="card"><b>Create a group</b><input class="ta" id="gn" maxlength="40" placeholder="Group name" style="margin-top:10px"><textarea class="ta" id="gd" rows="2" placeholder="Description"></textarea><select class="ta" id="gp"><option value="0">Public</option><option value="1">Private (admin approval)</option></select><button class="pill" id="gc" style="height:48px">Create group</button></div>`;
+ $('#bk').onclick=()=>view('groups');
+ $('#gc').onclick=()=>{const n=$('#gn').value.trim();if(n.length<3)return;const g={id:'g'+Date.now(),cat:i,name:n,desc:$('#gd').value.trim(),priv:$('#gp').value==='1',code:Math.random().toString(36).slice(2,10),owner:me.username,members:[me.username],reqs:[],msgs:[],events:[],qs:[]};gsave(gload().concat(g));inbox({t:'group',v:n});gtab='chat';groupView(g.id)};
+ $$('#sheet [data-o]').forEach(b=>b.onclick=()=>{const g=gget(b.dataset.o);if(g.members.includes(me.username)){gtab='chat';return groupView(g.id)}
+  if(g.priv){if(!g.reqs.includes(me.username))gupd(g.id,x=>x.reqs.push(me.username));catView(i)}else{gupd(g.id,x=>x.members.push(me.username));gtab='chat';groupView(g.id)}})}
+function groupView(id,tab){
+ stopMedia();if(tab)gtab=tab;const g=gget(id),own=g.owner===me.username,s=$('#sheet');$('#vtitle').textContent=g.name;
+ const T=[['chat','Chat'],['voice','Voice Call'],['video','Video Call'],['study','Study Room'],['ai','AI Assistant'],['members','Members'],['events','Events']];
+ let b='';
+ if(gtab==='chat')b=`<div class="msgs" style="min-height:220px">${g.msgs.map(m=>`<div class="gm"><b>@${m.u}</b><div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="composer"><input id="gi" placeholder="Message the group"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div>`;
+ else if(gtab==='voice'||gtab==='video'){const vd=gtab==='video';b=`<video id="lv" autoplay muted playsinline ${vd?'':'hidden'}></video><div class="row" style="margin-top:12px;gap:8px"><button class="pill" id="cs" style="height:48px">Start ${vd?'video':'voice'} test</button><button class="pill" id="cm" style="height:48px;background:var(--bg2);color:var(--ink)" hidden>Mute</button></div><p class="small" id="cn" style="margin-top:12px">Tests your own ${vd?'camera and mic':'mic'}. Calls between members need LiveKit server keys.</p>`}
+ else if(gtab==='study')b=`<div class="card"><select class="ta" id="sk"><option>Question</option><option>Problem</option><option>Solution</option></select><textarea class="ta" id="st" rows="2" placeholder="Write here"></textarea><button class="pill" id="sp" style="height:48px">Post</button></div>${g.qs.map(q=>`<div class="gm" style="margin-bottom:10px"><b>${q.k} · @${q.u}</b><div>${esc(q.t)}</div></div>`).join('')}`;
+ else if(gtab==='ai')b='<div class="card"><b>AI Assistant</b><p class="small" style="text-align:left;margin:6px 0 0">Turns on once the AI API key is added on the server.</p></div>';
+ else if(gtab==='members')b=(own&&g.reqs.length?`<div class="card"><b>Join requests</b>${g.reqs.map(u=>`<div class="row" style="margin-top:10px"><span>@${u}</span><span><button class="chip" data-ok="${u}">Approve</button> <button class="chip" data-no="${u}">Reject</button></span></div>`).join('')}</div>`:'')+g.members.map(u=>`<div class="card row"><b>@${u}</b><span class="small">${u===g.owner?'Admin':'Member'}${u===me.username?' · you · online':''}</span></div>`).join('');
+ else b=`<div class="card"><input class="ta" id="et" placeholder="Event title"><input class="ta" id="ed" type="date"><button class="pill" id="ea" style="height:48px">Add event</button></div>${g.events.map(e=>`<div class="card row"><b>${esc(e.t)}</b><span class="small">${esc(e.d)}</span></div>`).join('')||'<p class="small">No events yet.</p>'}`;
+ s.innerHTML=`<button class="chip" id="bk" style="align-self:flex-start">← ${GC[g.cat]}</button><div class="card row" style="margin:12px 0 0"><div><b>${esc(g.name)}</b><div class="small" style="text-align:left">${esc(g.desc)}</div></div><button class="chip" id="cl">Copy invite link</button></div><div class="tabs">${T.map(x=>`<button data-t="${x[0]}" class="${x[0]===gtab?'sel':''}">${x[1]}</button>`).join('')}</div>${b}`;
+ $('#bk').onclick=()=>catView(g.cat);
+ $('#cl').onclick=()=>{try{navigator.clipboard.writeText('https://solvyaone.com/group/'+g.code)}catch(e){}$('#cl').textContent='Copied'};
+ $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
+ const gi=$('#gi');if(gi){const f=()=>{const t=gi.value.trim();if(!t)return;gupd(id,x=>x.msgs.push({u:me.username,t,ts:Date.now()}));groupView(id)};$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
+ if($('#cs')){const vd=gtab==='video';$('#cs').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:vd});$('#lv').srcObject=stream;$('#cm').hidden=false;$('#cn').textContent='Working on your device.'}catch(e){$('#cn').textContent='Allow microphone'+(vd?' and camera':'')+' permission, then try again.'}};
+  $('#cm').onclick=()=>{if(!stream)return;const a=stream.getAudioTracks()[0];a.enabled=!a.enabled;$('#cm').textContent=a.enabled?'Mute':'Unmute'}}
+ if($('#sp'))$('#sp').onclick=()=>{const t=$('#st').value.trim();if(!t)return;gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));inbox({t:'post',v:t,a:'@'+me.username});groupView(id)};
+ if($('#ea'))$('#ea').onclick=()=>{const t=$('#et').value.trim();if(!t)return;gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id)};
+ $$('[data-ok]').forEach(x=>x.onclick=()=>{gupd(id,g=>{g.reqs=g.reqs.filter(u=>u!==x.dataset.ok);g.members.push(x.dataset.ok)});groupView(id)});
+ $$('[data-no]').forEach(x=>x.onclick=()=>{gupd(id,g=>{g.reqs=g.reqs.filter(u=>u!==x.dataset.no)});groupView(id)})}
+$('#menu').onclick=()=>$('#drawer').classList.add('on');
+$('#dshade').onclick=()=>$('#drawer').classList.remove('on');
+$$('.nav').forEach(b=>b.onclick=()=>{$('#drawer').classList.remove('on');view(b.dataset.v)});
+
+/* ===== ADMIN (demo login: admin@solvyaone.com / Admin@123) ===== */
+function renderAdmin(){const f=$('#adf');if(!f.src)f.src='/admin'}
+$('#axit').onclick=()=>{location.hash=''};
+/* ===== ADMIN <-> SITE LINK (shared storage keys sv_inbox / sv_live / sv_admin) ===== */
+const inbox=o=>{const q=store.get('sv_inbox')||[];q.push(o);store.set('sv_inbox',q)};
+const drawAnn=()=>{const b=$('#annbox');if(!b)return;const lv=store.get('sv_live');b.innerHTML=((lv&&lv.ann)||[]).map(a=>`<div class="card" style="margin:0;text-align:left;font-size:15px"><span class="small">Announcement</span><div>${esc(a.t)}</div></div>`).join('')};
+setInterval(drawAnn,3000);
+/* ===== BACK (X) ===== */
+let lvl=0,lcat=0;
+const updX=()=>{$('#gtop').hidden=!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
+const _v=view,_c=catView,_g=groupView;
+view=function(v){_v(v);lvl=0;updX()};
+catView=function(i){_c(i);lvl=1;lcat=i;updX()};
+groupView=function(id,t){_g(id,t);lvl=2;const g=gload().find(x=>x.id===id);if(g)lcat=g.cat;updX()};
+$('#gtop').onclick=()=>view('groups');$('#xbtn').onclick=()=>{if(lvl===2)catView(lcat);else if(lvl===1)view('groups');else view('home')};
+
+route();
+})();
+</script>
+<script>
+(function(){
+  let sbUrl = "";
+  async function loadPub(){
+    try{
+      const r = await fetch("/api/public");
+      if(!r.ok) return;
+      const d = await r.json();
+      if(d.supabaseUrl) sbUrl = d.supabaseUrl;
+      if(d.live) localStorage.setItem("sv_live", JSON.stringify(d.live));
+      if(Array.isArray(d.groups) && d.groups.length){
+        localStorage.setItem("sv_groups", JSON.stringify(d.groups));
+      }
+    }catch(e){}
+  }
+  loadPub();
+  setInterval(loadPub, 8000);
+
+  // Handle Google OAuth redirect (#access_token=...)
+  (async function handleOAuth(){
+    try{
+      if(location.hash && location.hash.indexOf("access_token=") > -1){
+        const hp = new URLSearchParams(location.hash.slice(1));
+        const tok = hp.get("access_token");
+        if(tok){
+          history.replaceState(null, "", location.pathname + location.search);
+          const r = await fetch("/api/auth/google", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({access_token: tok})
+          });
+          const d = await r.json();
+          if(!r.ok){
+            const le = document.getElementById("lerr");
+            if(le) le.textContent = d.detail || "Google sign-in failed.";
+            return;
+          }
+          localStorage.setItem("sv_session", JSON.stringify(d.email));
+          if(d.user){
+            const cur = JSON.parse(localStorage.getItem("sv_db") || "[]").filter(x=>x.email!==d.email);
+            cur.push(d.user);
+            localStorage.setItem("sv_db", JSON.stringify(cur));
+          }
+          location.reload();
+        }
+      }
+    }catch(e){}
+  })();
+
+  // Wire Google Button to real Supabase Google OAuth
+  const gb = document.getElementById("gbtn");
+  if(gb){
+    gb.onclick = async function(){
+      if(!sbUrl) await loadPub();
+      if(sbUrl){
+        location.href = sbUrl + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(location.origin + "/");
+      }else{
+        const le = document.getElementById("lerr");
+        if(le) le.textContent = "Server se connect nahi hua — email se try karein.";
+      }
+    };
+  }
+})();
+</script>
+
+</body></html>

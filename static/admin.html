@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SolvyaOne Admin</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f5fb;--card:#fff;--tx:#161a2e;--mu:#6b7194;--bd:#e3e6f2;--pr:#5b5bf0;--pr2:#8b5cf6;--ok:#12a46b;--wa:#e8930c;--er:#e5484d}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1020;--card:#181b32;--tx:#eceefb;--mu:#9aa0c7;--bd:#2a2e50}}
+:root[data-theme="dark"]{--bg:#0e1020;--card:#181b32;--tx:#eceefb;--mu:#9aa0c7;--bd:#2a2e50}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,Roboto,"Helvetica Neue",Arial,sans-serif;font-style:normal;letter-spacing:0}*{font-style:normal}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
+.logo{font-weight:800;font-size:16px;background:linear-gradient(90deg,var(--pr),var(--pr2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);font-size:12px;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pu 1s infinite}
+@keyframes pu{50%{opacity:.3}}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:0;border-radius:10px;padding:8px 12px;background:var(--pr);color:#fff;font-weight:600;cursor:pointer}
+.btn.g{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.btn.ok{background:var(--ok)}.btn.er{background:var(--er)}.btn.s{padding:5px 9px;font-size:12px}
+.modes{display:flex;gap:6px;padding:10px 12px 0}
+.modes button{flex:1;border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:8px;cursor:pointer;font-weight:600}
+.modes .on{background:var(--pr);color:#fff;border-color:var(--pr)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px}
+nav button{white-space:nowrap;border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:7px 12px;cursor:pointer}
+nav .on{background:linear-gradient(90deg,var(--pr),var(--pr2));color:#fff;border-color:transparent}
+main{padding:0 12px 40px;max-width:1000px;margin:auto}
+h2{margin:6px 0 12px;font-size:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat b{display:block;font-size:26px}.stat span{color:var(--mu);font-size:12px}
+.g1{background:linear-gradient(135deg,#5b5bf0,#8b5cf6);color:#fff;border:0}.g2{background:linear-gradient(135deg,#0ea5a4,#22c55e);color:#fff;border:0}.g3{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:0}.g4{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border:0}
+.g1 span,.g2 span,.g3 span,.g4 span{color:#ffffffcc}
+.bars{display:flex;align-items:flex-end;gap:8px;height:120px}.bars i{flex:1;background:linear-gradient(var(--pr2),var(--pr));border-radius:6px 6px 0 0;position:relative}.bars em{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--mu);font-style:normal}
+.row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--pr),var(--pr2));color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.mu{color:var(--mu);font-size:12px}.f1{flex:1;min-width:0}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--bd)}
+.tag.ok{color:var(--ok)}.tag.er{color:var(--er)}.tag.wa{color:var(--wa)}
+input[type=text],input:not([type]),textarea,select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}
+textarea{min-height:80px;resize:vertical}
+.kan{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.kan>div{background:var(--bg);border-radius:14px;padding:10px}
+.kan h4{margin:0 0 8px}.kan .card{padding:10px;margin-bottom:8px}
+.tg{width:42px;height:24px;border-radius:99px;background:var(--bd);position:relative;border:0;cursor:pointer;flex:none}.tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}.tg.on{background:var(--ok)}.tg.on::after{left:21px}
+.plans{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.plans .card{text-align:center;border-top:4px solid var(--pr)}.plans .pop{border-top-color:var(--pr2);transform:scale(1.02)}.plans b{font-size:28px}
+.ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:800;background:conic-gradient(var(--ok) calc(var(--v)*1%),var(--bd) 0)}.ring span{width:84px;height:84px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.tl{border-left:2px solid var(--pr);margin-left:6px;padding-left:14px}.tl div{position:relative;padding:0 0 12px}.tl div::before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--pr2)}
+.site{border-radius:18px;overflow:hidden;border:1px solid var(--bd);background:var(--card)}.hero{padding:28px 18px;background:linear-gradient(135deg,#5b5bf0,#ec4899);color:#fff}.hero h1{margin:6px 0;font-size:26px}
+.ro .act{opacity:.45;pointer-events:none}
+.code{font:700 20px ui-monospace,monospace;letter-spacing:3px;background:var(--bg);padding:8px 12px;border-radius:10px;display:inline-block}
+.scr{overflow-x:auto}.r2{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}.menu{display:none;position:absolute;right:10px;top:100%;margin-top:6px;width:250px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:6px;box-shadow:0 10px 30px #0004;z-index:30}.menu.open{display:block}.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:500}.menu button.on{background:linear-gradient(90deg,var(--pr),var(--pr2));color:#fff}.menu hr{border:0;border-top:1px solid var(--bd);margin:4px 0}.menu .lo{color:var(--er);font-weight:700}#clk{font-variant-numeric:tabular-nums;font-weight:600;color:var(--tx)}.modes{padding:12px 12px 16px!important}main{padding-top:4px}.wl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px;border-radius:18px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4f46e5)}.kg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}@media(min-width:700px){.kg{grid-template-columns:repeat(4,1fr)}}.kc{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px}.ki{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;margin-bottom:8px}.kn{font-size:24px;font-weight:800}.kd{font-size:11px;color:var(--ok);font-weight:600;margin-top:2px}.g2c{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px}.g2c .card{margin:0}.pb{height:7px;background:var(--bg);border-radius:9px;margin-top:5px;overflow:hidden}.pb i{display:block;height:100%;border-radius:9px}.ld{width:8px;height:8px;border-radius:50%;background:var(--pr);flex:none}input[type=password]{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}.gate{max-width:420px;margin:14px auto}.gh{text-align:center;color:#fff;padding:26px 16px;border-radius:20px;margin-bottom:12px;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4f46e5)}.gt{display:flex;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:12px}.gt button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font-weight:600;cursor:pointer}.gt .on{background:var(--pr);color:#fff}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:99px;z-index:20}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></head><body>
+<div class="top"><span class="logo">SolvyaOne</span><span class="pill" id="who"></span><span class="sp"></span><button class="btn g" id="dots" onclick="toggleMenu(event)" style="padding:4px 12px;font-size:20px;line-height:1">⋮</button><div class="menu" id="menu"></div><div class="r2"><span class="pill"><i class="dot" style="background:var(--er)"></i><span id="clk">--:--:-- --</span><b style="color:var(--er);font-size:10px">LIVE</b></span><span class="pill"><i class="dot"></i><span id="tm">Sync 3s</span></span><button class="btn g s" onclick="syncNow()">⟳ Refresh</button><button class="btn s act" id="pub" onclick="publish()">Publish live</button></div></div>
+<div class="modes" id="modes"></div>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const K='sv_admin',L='sv_live',I='sv_inbox';
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SEC=[['dash','Dashboard'],['users','Users'],['groups','Communities & Groups'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['subs','Subscriptions'],['ann','Announcements'],['site','Site Content'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
+const def={users:[{n:'Aarav Mehta',e:'aarav@mail.com',ban:0},{n:'Sneha Rao',e:'sneha@mail.com',ban:0},{n:'Rohan Das',e:'rohan@mail.com',ban:1}],
+groups:[{n:'Design Hub',m:1240,c:'#5b5bf0'},{n:'Startup Circle',m:860,c:'#ec4899'},{n:'Code Club',m:2310,c:'#0ea5a4'}],
+posts:[{a:'Sneha Rao',t:'Launching my first app today!',s:'ok'},{a:'Rohan Das',t:'Buy cheap followers here',s:'wa'}],
+reports:[{t:'Spam post in Startup Circle',s:0},{t:'Fake profile reported',s:1},{t:'Abusive comment',s:2}],
+ai:{model:'Balanced',temp:50,mod:1,sum:1,chat:0},
+plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
+ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{title:'Everything you need, in one place',tag:'Connect. Share. Grow.',body:'SolvyaOne brings communities, groups and calls together.'},
+sec:{twofa:1,ip:0,lock:1},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
+let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
+try{sess=JSON.parse(sessionStorage.getItem('sv_sess'))}catch(e){}
+if(!sess)sess={role:'none'};
+let out=sess.role==='none',gTab='a',cam=null,camT=null;
+function buildMenu(){const m=document.getElementById('menu'),d=document.getElementById('dots');d.style.display=out?'none':'';if(out){m.innerHTML='';return}const vis=SEC.filter(s=>can(s[0])!=='none');m.innerHTML=vis.map(s=>`<button class="${mode==='admin'&&view===s[0]?'on':''}" onclick="goV('${s[0]}')">${s[1]}</button>`).join('')+'<hr><button class="lo" onclick="doOut()">⎋ Logout</button>'}
+function goV(v){view=v;mode='admin';closeMenu();render()}
+function toggleMenu(e){e.stopPropagation();document.getElementById('menu').classList.toggle('open')}
+function closeMenu(){document.getElementById('menu').classList.remove('open')}
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))closeMenu()});
+function doOut(){closeMenu();lg((sess.role==='team'?'Team member':'Admin')+' logged out');save();gotoGate()}
+function gotoGate(){sess={role:'none'};out=true;gTab='a';try{sessionStorage.removeItem('sv_sess')}catch(e){}mode='admin';stopCam();render()}
+function adminLogin(){const i=document.getElementById('aid').value.trim(),p=document.getElementById('apw').value;if(i==='admin'&&p==='solvya@123'){sess={role:'owner'};try{sessionStorage.setItem('sv_sess',JSON.stringify(sess))}catch(e){}out=false;lg('Admin logged in');save();mode='admin';view='dash';render()}else toast('Wrong ID or password')}
+function stopCam(){try{if(cam)cam.getTracks().forEach(t=>t.stop())}catch(e){}cam=null;clearInterval(camT)}
+async function startCam(){const m=document.getElementById('qm');try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=document.getElementById('vid');document.getElementById('cv').style.display='block';v.srcObject=cam;await v.play();m.textContent='Point the camera at the QR…';const c=document.createElement('canvas');camT=setInterval(()=>{if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');x.drawImage(v,0,0);const r=window.jsQR&&jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){clearInterval(camT);doLogin(r.data)}},400)}catch(e){m.textContent='Camera not available here. Use Upload QR or enter the code.'}}
+function upQR(inp){const f=inp.files[0],m=document.getElementById('qm');if(!f)return;const img=new Image();img.onload=()=>{const k=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);let r=null;try{r=window.jsQR&&jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height)}catch(e){}if(r&&r.data)doLogin(r.data);else m.textContent='QR not readable. Try a clearer image or enter the code.'};img.onerror=()=>{m.textContent='Could not open this image.'};img.src=URL.createObjectURL(f)}
+function gateView(){if(mode==='site')return `<main><button class="btn g s" onclick="mode='admin';render()">← Back to login</button></main>`+siteView();return `<main><div class="gate"><div class="gh"><div style="font-size:34px">🛡️</div><b style="font-size:22px">SolvyaOne</b><div style="opacity:.85">Admin Console · Sign in to continue</div></div><div class="gt"><button class="${gTab==='a'?'on':''}" onclick="gTab='a';stopCam();render()">Admin</button><button class="${gTab==='t'?'on':''}" onclick="gTab='t';render()">Team Member</button></div><div class="card">${gTab==='a'?`<label class="mu">Admin ID</label><input id="aid" autocomplete="off" placeholder="admin" style="margin-bottom:10px"><label class="mu">Password</label><input id="apw" type="password" placeholder="Password" style="margin-bottom:12px"><button class="btn" style="width:100%" onclick="adminLogin()">Login as Admin</button>`:`<p class="mu" style="margin-top:0">Team members sign in with the QR given by the admin.</p><div id="cv" style="display:none;margin-bottom:10px"><video id="vid" playsinline muted style="width:100%;border-radius:12px;background:#000"></video></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="startCam()">📷 Scan QR</button><button class="btn g" onclick="document.getElementById('qf').click()">⬆ Upload QR</button></div><input id="qf" type="file" accept="image/*" style="display:none" onchange="upQR(this)"><div id="qm" class="mu" style="margin:10px 0"></div><label class="mu">Or enter member code</label><input id="lc" placeholder="Member code" style="margin:6px 0 10px"><button class="btn g" style="width:100%" onclick="doLogin()">Login with code</button>`}</div><button class="btn g" style="width:100%" onclick="mode='site';render()">🌐 View Main Site</button></div></main>`}
+function clock(){document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})}
+const save=()=>sv(K,S);
+const lg=m=>{S.log.unshift({m,t:Date.now()});S.log=S.log.slice(0,40)};
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const mem=()=>sess.role==='team'?S.team.find(x=>x.id===sess.id):null;
+const can=s=>sess.role==='owner'?'full':(mem()?mem().perm[s]||'none':'none');
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+function tg(on,fn){return `<button class="tg act ${on?'on':''}" onclick="${fn}"></button>`}
+const R={
+dash(){const rev=S.plans.reduce((a,p)=>a+p.p*p.u,0),sp=S.spark,mx=Math.max(...sp)+4,W=300,H=110,pts=sp.map((v,i)=>[i*W/6,H-v/mx*H]),ln=pts.map(p=>p.join(',')).join(' '),tot=S.plans.reduce((a,p)=>a+p.u,0);
+const card=(ic,c,n,l,d)=>`<div class="kc"><div class="ki" style="background:${c}1f;color:${c}">${ic}</div><div class="kn">${n}</div><div class="mu">${l}</div><div class="kd">▲ ${d}</div></div>`;
+let off=0;const cols=['#94a3b8','#5b5bf0','#10b981'];
+const dn=S.plans.map((p,i)=>{const f=p.u/tot*100,s=`<circle r="15.9" cx="21" cy="21" fill="none" stroke="${cols[i%3]}" stroke-width="6" stroke-dasharray="${f} ${100-f}" stroke-dashoffset="${-off}" transform="rotate(-90 21 21)"/>`;off+=f;return s}).join('');
+return `<div class="wl"><div><div style="opacity:.8;font-size:12px">Welcome back</div><b style="font-size:20px">Admin Overview</b><div style="opacity:.8;font-size:12px;margin-top:2px">Everything on SolvyaOne at a glance</div></div><button class="btn act" style="background:#ffffff33;border:1px solid #ffffff55" onclick="view='reports';render()">View reports</button></div>
+<div class="kg">${card('👥','#5b5bf0',S.users.length,'Total users','12% this week')}${card('📝','#0ea5a4',S.posts.length,'Posts','8% this week')}${card('🚩','#f59e0b',S.reports.filter(r=>r.s<2).length,'Open reports','3 new')}${card('💳','#ec4899','$'+rev,'Monthly revenue','18% growth')}</div>
+<div class="card"><div style="display:flex;justify-content:space-between"><b>Signups this week</b><span class="tag ok">+${sp[6]} today</span></div><svg viewBox="0 0 ${W} ${H+20}" style="width:100%;margin-top:10px;overflow:visible"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5bf0" stop-opacity=".35"/><stop offset="1" stop-color="#5b5bf0" stop-opacity="0"/></linearGradient></defs>${[0,1,2,3].map(i=>`<line x1="0" x2="${W}" y1="${i*H/3}" y2="${i*H/3}" stroke="currentColor" opacity=".1"/>`).join('')}<polygon points="0,${H} ${ln} ${W},${H}" fill="url(#ag)"/><polyline points="${ln}" fill="none" stroke="#5b5bf0" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="#5b5bf0" stroke-width="2"/>`).join('')}${'MTWTFSS'.split('').map((d,i)=>`<text x="${i*W/6}" y="${H+16}" font-size="9" fill="currentColor" opacity=".5" text-anchor="middle">${d}</text>`).join('')}</svg></div>
+<div class="g2c"><div class="card"><b>Plan mix</b><div style="display:flex;align-items:center;gap:14px;margin-top:10px"><svg viewBox="0 0 42 42" width="96" height="96"><circle r="15.9" cx="21" cy="21" fill="none" stroke="currentColor" opacity=".08" stroke-width="6"/>${dn}</svg><div class="f1">${S.plans.map((p,i)=>`<div class="mu"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${cols[i%3]}"></i> ${p.n} · ${p.u}</div>`).join('')}</div></div></div>
+<div class="card"><b>Top communities</b>${[...S.groups].sort((a,b)=>b.m-a.m).slice(0,3).map(g=>`<div style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>${esc(g.n)}</span><span class="mu">${g.m.toLocaleString()}</span></div><div class="pb"><i style="width:${Math.min(100,g.m/2500*100)}%;background:${g.c}"></i></div></div>`).join('')}</div></div>
+<div class="card"><b>Live activity</b>${S.log.slice(0,5).map(l=>`<div class="row"><span class="ld"></span><span class="f1">${esc(l.m)}</span><span class="mu">${tm(l.t)}</span></div>`).join('')}</div>`},
+dashOld(){const rev=S.plans.reduce((a,p)=>a+p.p*p.u,0),mx=Math.max(...S.spark);
+return `<div class="grid"><div class="card stat g1"><b>${S.users.length}</b><span>Users (live)</span></div><div class="card stat g2"><b>${S.posts.length}</b><span>Posts</span></div><div class="card stat g3"><b>${S.reports.filter(r=>r.s<2).length}</b><span>Open reports</span></div><div class="card stat g4"><b>$${rev}</b><span>Monthly revenue</span></div></div>
+<div class="card"><b>Signups this week</b><div class="bars" style="margin:14px 0 24px">${S.spark.map((v,i)=>`<i style="height:${v/mx*100}%"><em>${'MTWTFSS'[i]}</em></i>`).join('')}</div></div>
+<div class="card"><b>Live feed</b>${S.log.slice(0,5).map(l=>`<div class="row"><span class="mu">${tm(l.t)}</span><span>${esc(l.m)}</span></div>`).join('')}</div>`},
+users(){return `<h2>Users</h2><div class="card">${S.users.map((u,i)=>`<div class="row"><div class="av">${esc(u.n[0])}</div><div class="f1"><b>${esc(u.n)}</b><div class="mu">${esc(u.e)}</div></div><span class="tag ${u.ban?'er':'ok'}">${u.ban?'Banned':'Active'}</span><button class="btn g s act" onclick="ban(${i})">${u.ban?'Unban':'Ban'}</button></div>`).join('')}</div>`},
+groups(){return `<h2>Communities & Groups</h2><div class="grid">${S.groups.map((g,i)=>`<div class="card" style="border-top:5px solid ${g.c}"><b>${esc(g.n)}</b><div class="mu">${g.m.toLocaleString()} members</div><button class="btn er s act" style="margin-top:8px" onclick="S.groups.splice(${i},1);lg('Group removed');save();render()">Delete</button></div>`).join('')}</div><div class="card act"><input id="gn" placeholder="New group name"><button class="btn act" style="margin-top:8px" onclick="addG()">Create group</button></div>`},
+posts(){return `<h2>Posts</h2>${S.posts.map((p,i)=>`<div class="card"><div class="row" style="border:0;padding:0"><div class="av">${esc(p.a[0])}</div><div class="f1"><b>${esc(p.a)}</b><div>${esc(p.t)}</div></div><span class="tag ${p.s==='ok'?'ok':'wa'}">${p.s==='ok'?'Approved':'Pending'}</span></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn ok s act" onclick="S.posts[${i}].s='ok';lg('Post approved');save();render()">Approve</button><button class="btn er s act" onclick="S.posts.splice(${i},1);lg('Post removed');save();render()">Remove</button></div></div>`).join('')||'<div class="card mu">No posts</div>'}`},
+reports(){const c=['Open','In review','Resolved'];return `<h2>Reports</h2><div class="kan">${c.map((n,k)=>`<div><h4>${n} (${S.reports.filter(r=>r.s===k).length})</h4>${S.reports.map((r,i)=>r.s!==k?'':`<div class="card">${esc(r.t)}<div style="margin-top:6px">${k<2?`<button class="btn s act" onclick="S.reports[${i}].s=${k+1};lg('Report moved');save();render()">Move →</button>`:'<span class="tag ok">Done</span>'}</div></div>`).join('')}</div>`).join('')}</div>`},
+ai(){const a=S.ai;return `<h2>AI Settings</h2><div class="card"><label class="mu">Model</label><select class="act" onchange="S.ai.model=this.value;lg('AI model: '+this.value);save()">${['Fast','Balanced','Smart'].map(m=>`<option ${a.model===m?'selected':''}>${m}</option>`).join('')}</select><label class="mu" style="display:block;margin-top:12px">Creativity: <b id="tv">${a.temp}</b>%</label><input class="act" type="range" min="0" max="100" value="${a.temp}" oninput="tv.textContent=this.value;S.ai.temp=+this.value" onchange="lg('Creativity '+this.value);save()"></div>
+<div class="card">${[['mod','AI content moderation'],['sum','Auto post summaries'],['chat','Public AI chatbot']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(a[k],`S.ai.${k}=${a[k]?0:1};lg('AI ${n}');save();render()`)}</div>`).join('')}</div>`},
+subs(){return `<h2>Subscriptions</h2><div class="plans">${S.plans.map(p=>`<div class="card ${p.pop?'pop':''}"><div class="mu">${p.n}${p.pop?' · Popular':''}</div><b>$${p.p}</b><div class="mu">per month</div><p>${p.u} subscribers</p><div class="tag">$${p.p*p.u}/mo</div></div>`).join('')}</div>`},
+ann(){return `<h2>Announcements</h2><div class="card act"><input id="an" placeholder="Write an announcement"><button class="btn act" style="margin-top:8px" onclick="addA()">Add (goes live on Publish)</button></div><div class="card tl">${S.ann.map((a,i)=>`<div><b>${esc(a.t)}</b> ${tg(a.on,`S.ann[${i}].on=${a.on?0:1};save();render()`)}<button class="btn g s act" onclick="S.ann.splice(${i},1);save();render()">✕</button></div>`).join('')}</div>`},
+site(){const d=S.draft,lv=ld(L,null);return `<h2>Site Content</h2><div class="card act"><label class="mu">Headline</label><input value="${esc(d.title)}" oninput="S.draft.title=this.value;save();pv()"><label class="mu">Tagline</label><input value="${esc(d.tag)}" oninput="S.draft.tag=this.value;save();pv()"><label class="mu">Body</label><textarea oninput="S.draft.body=this.value;save();pv()">${esc(d.body)}</textarea></div><div class="card"><b>Draft preview</b><div class="site" style="margin-top:8px"><div class="hero"><div id="pt2" class="mu" style="color:#fffc">${esc(d.tag)}</div><h1 id="pt1">${esc(d.title)}</h1><div id="pt3">${esc(d.body)}</div></div></div><p class="mu">${lv?'Main site last published '+tm(lv.at):'Not published yet'} · press Publish live above.</p></div>`},
+sec(){const s=S.sec,sc=40+(s.twofa?30:0)+(s.ip?15:0)+(s.lock?15:0);return `<h2>Security</h2><div class="card" style="display:flex;gap:16px;align-items:center"><div class="ring" style="--v:${sc}"><span>${sc}</span></div><div><b>Security score</b><div class="mu">Turn on every protection to reach 100</div></div></div><div class="card">${[['twofa','Two-factor login'],['ip','IP allow-list'],['lock','Auto-lock after 5 failed logins']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(s[k],`S.sec.${k}=${s[k]?0:1};lg('Security: ${n}');save();render()`)}</div>`).join('')}</div>`},
+log(){return `<h2>Activity Log</h2><div class="card tl">${S.log.map(l=>`<div><b>${esc(l.m)}</b><div class="mu">${tm(l.t)}</div></div>`).join('')}</div>`},
+team(){const lv=['none','view','full'],ln={none:'No access',view:'View only',full:'Full control'};return `<h2>Team & QR</h2><div class="card act"><input id="tn" placeholder="Member name"><div class="scr"><table style="width:100%;margin-top:8px">${SEC.filter(s=>s[0]!=='team').map(s=>`<tr><td>${s[1]}</td><td><select data-p="${s[0]}">${lv.map(x=>`<option value="${x}" ${x==='view'?'selected':''}>${ln[x]}</option>`).join('')}</select></td></tr>`).join('')}</table></div><button class="btn act" style="margin-top:8px" onclick="mkQR()">Generate QR (5 min)</button></div>
+${S.team.map(m=>{const left=Math.max(0,Math.ceil((m.exp-Date.now())/1000));return `<div class="card"><div class="row" style="border:0;padding:0"><div class="av">${esc(m.n[0])}</div><div class="f1"><b>${esc(m.n)}</b><div class="mu">${m.used?'Logged in':left>0?'QR expires in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'QR expired'}</div></div><button class="btn er s act" onclick="rmT('${m.id}')">Remove</button></div>${m.used?'':`<div style="margin-top:8px"><span class="code">${m.id}</span><div class="qr" data-c="${m.id}" style="margin-top:8px"></div></div>`}</div>`}).join('')}`}};
+function login(){return `<h2>Team Login</h2><div class="card"><p class="mu">Paste the member code from the QR (live camera scan needs the Supabase backend).</p><input id="lc" placeholder="Member code"><button class="btn" style="margin-top:8px" onclick="doLogin()">Login</button></div>${sess.role==='team'?'<button class="btn g" onclick="logout()">Logout</button>':''}`}
+function siteView(){const lv=ld(L,{title:'SolvyaOne',tag:'Coming soon',body:'Nothing published yet.',ann:[],at:Date.now()});return `<div style="padding:12px"><div class="site"><div class="hero"><div style="opacity:.85">${esc(lv.tag)}</div><h1>${esc(lv.title)}</h1><div>${esc(lv.body)}</div></div><div style="padding:14px">${(lv.ann||[]).map(a=>`<div class="card">📣 ${esc(a.t)}</div>`).join('')}<div class="mu">Live since ${tm(lv.at)} · auto-updates every 3s</div><hr style="border:0;border-top:1px solid var(--bd);margin:12px 0"><b>Visitor area</b><input id="vp" placeholder="Write a post" style="margin:8px 0"><div style="display:flex;gap:8px"><button class="btn" onclick="vPost()">Post</button><button class="btn g" onclick="vSign()">Sign up</button></div><p class="mu">Posts and signups appear in the admin within 3 seconds.</p></div></div></div>`}
+function pv(){const d=S.draft;['pt1','pt2','pt3'].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.textContent=[d.title,d.tag,d.body][i]})}
+function ban(i){S.users[i].ban^=1;lg((S.users[i].ban?'Banned ':'Unbanned ')+S.users[i].n);save();render()}
+function addG(){const v=gn.value.trim();if(!v)return;S.groups.push({n:v,m:1,c:['#5b5bf0','#ec4899','#0ea5a4','#f59e0b'][S.groups.length%4]});lg('Group created: '+v);save();render()}
+function addA(){const v=an.value.trim();if(!v)return;S.ann.unshift({t:v,on:1});lg('Announcement added');save();render()}
+function publish(){S.log=S.log;const lv=Object.assign({},S.draft,{ann:S.ann.filter(a=>a.on),at:Date.now()});sv(L,lv);lg('Published to main site');save();toast('Published live ✓');render()}
+function mkQR(){const n=tn.value.trim();if(!n){toast('Enter member name');return}const perm={};document.querySelectorAll('[data-p]').forEach(s=>perm[s.dataset.p]=s.value);const id=Math.random().toString(36).slice(2,10).toUpperCase();S.team.push({id,n,perm,exp:Date.now()+300000,used:0});lg('QR created for '+n);save();render()}
+function rmT(id){S.team=S.team.filter(m=>m.id!==id);lg('Member removed');save();render()}
+function doLogin(code){const c=(code||document.getElementById('lc').value).trim().toUpperCase();S=Object.assign(S,ld(K,S));const m=S.team.find(x=>x.id===c);if(!m){toast('Invalid code');return}if(m.exp<Date.now()&&!m.used){toast('QR expired');return}m.used=1;lg(m.n+' logged in');save();sess={role:'team',id:c};try{sessionStorage.setItem('sv_sess',JSON.stringify(sess))}catch(e){}out=false;stopCam();mode='admin';view=SEC.find(s=>can(s[0])!=='none'&&s[0]!=='team')?.[0]||'dash';render()}
+function logout(){gotoGate();toast('Access removed by admin')}
+function vPost(){const v=vp.value.trim();if(!v)return;const q=ld(I,[]);q.push({t:'post',v});sv(I,q);vp.value='';toast('Posted ✓')}
+function vSign(){const q=ld(I,[]),n='Visitor '+(Math.floor(Math.random()*900)+100);q.push({t:'user',v:n});sv(I,q);toast('Signed up as '+n)}
+function syncNow(){const q=ld(I,[]);S=Object.assign(S,ld(K,S));if(q.length){q.forEach(e=>{if(e.t==='post'){S.posts.unshift({a:'Visitor',t:e.v,s:'wa'});lg('New post from main site')}else{S.users.unshift({n:e.v,e:'new@site.com',ban:0});S.spark[6]++;lg('New signup: '+e.v)}});sv(I,[]);}
+S.team.forEach(m=>{if(!m.used&&m.exp<Date.now()&&!m.x){m.x=1}});save();
+if(sess.role==='team'&&!mem()){logout();return}
+cnt=3;if(out&&mode!=='site')return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&mode==='admin'){return}render()}
+function render(){
+document.getElementById('who').textContent=sess.role==='owner'?'Owner':sess.role==='none'?'Guest':'👤 '+(mem()?.n||'');
+document.querySelector('.r2').style.display=out?'none':'';
+buildMenu();if(out){document.getElementById('modes').innerHTML='';document.getElementById('app').innerHTML=gateView();return}
+const md=[['admin','Admin'],['site','Main Site']];
+document.getElementById('modes').innerHTML=md.map(([k,n])=>`<button class="${mode===k?'on':''}" onclick="mode='${k}';render()">${n}</button>`).join('');
+const app=document.getElementById('app');
+if(mode==='site'){app.innerHTML=siteView();document.body.classList.remove('ro');return}
+if(mode==='login'){app.innerHTML='<main>'+login()+'</main>';return}
+const vis=SEC.filter(s=>can(s[0])!=='none');if(!vis.find(s=>s[0]===view))view=vis[0]?.[0]||'dash';
+document.body.classList.toggle('ro',can(view)==='view');
+document.getElementById('pub').style.display=can('site')==='full'?'':'none';
+app.innerHTML=`<main>${R[view]()}</main>`;buildMenu();
+document.querySelectorAll('.qr').forEach(e=>{try{if(window.QRCode)new QRCode(e,{text:e.dataset.c,width:120,height:120})}catch(x){}})}
+clock();setInterval(()=>{clock();cnt--;if(cnt<=0)syncNow();document.getElementById('tm').textContent='Sync '+cnt+'s'},1000);
+window.addEventListener('storage',e=>{if(e.key===L&&mode==='site')render()});
+render();
+
+let admTok = "";
+try { admTok = sessionStorage.getItem("sv_adm_tok") || ""; } catch(e){}
+
+async function apiAdminLogin(){
+  const i = document.getElementById("aid").value.trim();
+  const p = document.getElementById("apw").value;
+  if(!i || !p){ toast("Enter ID and password"); return; }
+  try{
+    const r = await fetch("/api/admin/login", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({id:i, password:p})
+    });
+    const d = await r.json();
+    if(!r.ok){ toast(d.detail || "Wrong ID or password"); return; }
+    admTok = d.token;
+    try{ sessionStorage.setItem("sv_adm_tok", admTok); }catch(e){}
+    sess = {role:"owner"};
+    try{ sessionStorage.setItem("sv_sess", JSON.stringify(sess)); }catch(e){}
+    out = false; mode = "admin"; view = "dash";
+    await syncNow(true);
+    render();
+  }catch(e){ toast("Server connection failed"); }
+}
+window.adminLogin = apiAdminLogin;
+
+const _origDoLogin = window.doLogin;
+window.doLogin = async function(code){
+  const c = (code || (document.getElementById("lc")?document.getElementById("lc").value:"")).trim().toUpperCase();
+  if(!c){ toast("Enter member code"); return; }
+  try{
+    const r = await fetch("/api/admin/team-qr-login", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({code:c})
+    });
+    const d = await r.json();
+    if(!r.ok){ toast(d.detail || "Invalid or expired code"); return; }
+    admTok = d.token;
+    try{ sessionStorage.setItem("sv_adm_tok", admTok); }catch(e){}
+    sess = {role:"team", id:c};
+    try{ sessionStorage.setItem("sv_sess", JSON.stringify(sess)); }catch(e){}
+    out = false; stopCam(); mode = "admin";
+    await syncNow(true);
+    view = SEC.find(s=>can(s[0])!=="none"&&s[0]!=="team")?.[0] || "dash";
+    render();
+  }catch(e){ toast("Server error"); }
+};
+
+const _origSave = save;
+window.save = function(){
+  _origSave();
+  if(!admTok) return;
+  const banned = (S.users||[]).filter(u=>u.ban).map(u=>String(u.n).toLowerCase());
+  fetch("/api/admin/state", {
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-Solvya-Admin":admTok},
+    body: JSON.stringify({
+      groups:S.groups, posts:S.posts, reports:S.reports, ai:S.ai,
+      plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
+      sec:S.sec, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+    })
+  }).catch(()=>{});
+};
+
+window.syncNow = async function(force){
+  if(admTok){
+    try{
+      const r = await fetch("/api/admin/state", {headers:{"X-Solvya-Admin":admTok}});
+      if(r.status === 401){
+        admTok = ""; try{ sessionStorage.removeItem("sv_adm_tok"); }catch(e){}
+        logout(); return;
+      }
+      if(r.ok){
+        const st = await r.json();
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","log","team","spark"].forEach(k=>{
+          if(st[k] !== undefined) S[k] = st[k];
+        });
+        if(st.live) sv(L, st.live);
+        _origSave();
+      }
+    }catch(e){}
+  }
+  cnt = 3;
+  if(out && mode !== "site") return;
+  const a = document.activeElement;
+  if(!force && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && mode === "admin") return;
+  render();
+};
+if(admTok && !out) syncNow(true);
+
+</script></body></html>
