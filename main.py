@@ -1,0 +1,554 @@
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+
+SUPABASE_URL = "".join(os.getenv("SUPABASE_URL", "").split()).rstrip("/")
+SUPABASE_ANON_KEY = "".join(os.getenv("SUPABASE_ANON_KEY", "").split())
+SUPABASE_SERVICE_ROLE_KEY = "".join(os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").split())
+GROQ_API_KEY = "".join(os.getenv("GROQ_API_KEY", "").split())
+GEMINI_API_KEY = "".join(os.getenv("GEMINI_API_KEY", "").split())
+CF_ACCOUNT_ID = "".join(os.getenv("CF_ACCOUNT_ID", "").split())
+CF_API_TOKEN = "".join(os.getenv("CF_API_TOKEN", "").split())
+
+ADMIN_EMAIL = (os.getenv("SOLVYA_ADMIN_EMAIL") or "prathmeshchindhe2008@gmail.com").strip().lower()
+ADMIN_PASS = (os.getenv("SOLVYA_ADMIN_PASS") or "solvya@123").strip()
+ADMIN_SECRET = (os.getenv("SOLVYA_ADMIN_SECRET") or SUPABASE_SERVICE_ROLE_KEY or "solvyaone_secret_2026").encode()
+
+RESERVED_USERNAMES = {"admin", "solvyaone", "solvya", "support", "root", "official", "help"}
+TEMP_EMAIL_DOMAINS = {
+    "mailinator.com", "tempmail.com", "10minutemail.com", "guerrillamail.com",
+    "yopmail.com", "throwawaymail.com", "trashmail.com", "fakeinbox.com",
+    "getnada.com", "dispostable.com", "temp-mail.org", "mohmal.com",
+}
+
+app = FastAPI(title="SOLVYAONE")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+_MEM_USERS: Dict[str, Dict[str, Any]] = {}
+_MEM_STATE: Dict[str, Any] = {
+    "users": [],
+    "groups": [
+        {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "engclub", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "startup", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "designai", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+    ],
+    "posts": [],
+    "reports": [],
+    "ai": {"model": "Balanced", "temp": 50, "mod": 1, "sum": 1, "chat": 1},
+    "plans": [{"n": "Free", "p": 0, "u": 1}, {"n": "Pro", "p": 9, "u": 0, "pop": 1}, {"n": "Team", "p": 29, "u": 0}],
+    "ann": [],
+    "draft": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place."},
+    "live": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place.", "ann": [], "at": int(time.time() * 1000)},
+    "sec": {"twofa": 1, "ip": 0, "lock": 1},
+    "log": [{"m": "SOLVYAONE backend live", "t": int(time.time() * 1000)}],
+    "team": [],
+    "spark": [0, 0, 0, 0, 0, 0, 1],
+    "email_map": {},
+    "user_emails": {},
+    "banned_users": [],
+}
+
+
+def _sb_headers() -> Dict[str, str]:
+    return {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation",
+    }
+
+
+def _is_temp_email(email: str) -> bool:
+    if "@" not in email:
+        return False
+    return email.split("@", 1)[1].strip().lower() in TEMP_EMAIL_DOMAINS
+
+
+def _sign_token(payload_str: str) -> str:
+    sig = hmac.new(ADMIN_SECRET, payload_str.encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{payload_str}.{sig}"
+
+
+def _verify_token(tok: Optional[str]) -> Optional[str]:
+    if not tok or "." not in tok:
+        return None
+    p, sig = tok.rsplit(".", 1)
+    expected = hmac.new(ADMIN_SECRET, p.encode(), hashlib.sha256).hexdigest()[:32]
+    if hmac.compare_digest(sig, expected):
+        return p
+    return None
+
+
+async def _load_state() -> Dict[str, Any]:
+    global _MEM_STATE
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/site_settings?id=eq.1&select=data",
+                    headers=_sb_headers(),
+                )
+                if r.status_code == 200 and r.json():
+                    data = r.json()[0].get("data") or {}
+                    merged = dict(_MEM_STATE)
+                    merged.update(data)
+                    _MEM_STATE = merged
+        except Exception:
+            pass
+    return _MEM_STATE
+
+
+async def _save_state(st: Dict[str, Any]) -> Dict[str, Any]:
+    global _MEM_STATE
+    _MEM_STATE = st
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                await client.post(
+                    f"{SUPABASE_URL}/rest/v1/site_settings?on_conflict=id",
+                    headers=_sb_headers(),
+                    json={"id": 1, "data": st},
+                )
+        except Exception:
+            pass
+    return st
+
+
+async def _get_user(username: str) -> Optional[Dict[str, Any]]:
+    un = username.strip().lower().lstrip("@")
+    if not un:
+        return None
+    if un in _MEM_USERS:
+        return _MEM_USERS[un]
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/solvya_users?username=eq.{un}&select=*",
+                    headers=_sb_headers(),
+                )
+                if r.status_code == 200 and r.json():
+                    _MEM_USERS[un] = r.json()[0]
+                    return _MEM_USERS[un]
+        except Exception:
+            pass
+    return None
+
+
+async def _upsert_user(username: str) -> Dict[str, Any]:
+    un = username.strip().lower().lstrip("@")
+    row = {
+        "username": un,
+        "password_hash": secrets.token_hex(12),
+        "credits": 20000,
+        "max_credits": 20000,
+        "lock_until": 0,
+        "refs": [],
+        "referred_by": None,
+    }
+    _MEM_USERS[un] = row
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                headers = _sb_headers()
+                headers["Prefer"] = "resolution=merge-duplicates,return=representation"
+                r = await client.post(
+                    f"{SUPABASE_URL}/rest/v1/solvya_users?on_conflict=username",
+                    headers=headers,
+                    json=row,
+                )
+                if r.status_code in (200, 201) and r.json():
+                    _MEM_USERS[un] = r.json()[0]
+                    return _MEM_USERS[un]
+        except Exception:
+            pass
+    return row
+
+
+async def _list_users(st: Dict[str, Any]) -> List[Dict[str, Any]]:
+    uem = st.get("user_emails") or {}
+    banned = set(st.get("banned_users") or [])
+    out: Dict[str, Dict[str, Any]] = {}
+    for un in _MEM_USERS:
+        out[un] = {"n": un, "e": uem.get(un, ""), "ban": 1 if un in banned else 0}
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/solvya_users?select=username,created_at&order=created_at.desc",
+                    headers=_sb_headers(),
+                )
+                if r.status_code == 200:
+                    for row in (r.json() or []):
+                        un = row["username"]
+                        out[un] = {"n": un, "e": uem.get(un, ""), "ban": 1 if un in banned else 0}
+        except Exception:
+            pass
+    return list(out.values())
+
+
+# --- Static, SEO, Search Console & Android Assetlinks ---
+@app.get("/")
+async def serve_home():
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
+@app.get("/admin")
+async def serve_admin():
+    return FileResponse(str(STATIC_DIR / "admin.html"))
+
+
+@app.get("/manifest.json")
+async def serve_manifest():
+    return FileResponse(str(STATIC_DIR / "manifest.json"), media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+async def serve_sw():
+    return FileResponse(str(STATIC_DIR / "sw.js"), media_type="application/javascript")
+
+
+@app.get("/.well-known/assetlinks.json")
+async def serve_assetlinks():
+    p = STATIC_DIR / "assetlinks.json"
+    if p.exists():
+        return FileResponse(str(p), media_type="application/json")
+    return Response("[]", media_type="application/json")
+
+
+@app.get("/google56e3aa9d38dcb3eb.html")
+async def google_verify():
+    return Response("google-site-verification: google56e3aa9d38dcb3eb.html", media_type="text/html")
+
+
+@app.get("/robots.txt")
+async def robots_txt():
+    return Response("User-agent: *\nAllow: /\nSitemap: https://solvyaone.online/sitemap.xml\n", media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+async def sitemap_xml():
+    xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://solvyaone.online/</loc><priority>1.0</priority></url></urlset>'
+    return Response(xml, media_type="application/xml")
+
+
+@app.get("/api/health")
+async def health():
+    return {
+        "status": "ok",
+        "app": "SOLVYAONE",
+        "supabase_configured": bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY),
+        "groq": bool(GROQ_API_KEY),
+        "gemini": bool(GEMINI_API_KEY),
+        "cloudflare": bool(CF_ACCOUNT_ID and CF_API_TOKEN),
+    }
+
+
+@app.get("/api/public")
+async def get_public():
+    st = await _load_state()
+    return {
+        "supabaseUrl": SUPABASE_URL,
+        "supabaseAnonKey": SUPABASE_ANON_KEY,
+        "live": st.get("live") or {},
+        "ai": st.get("ai") or {},
+        "groups": st.get("groups") or [],
+    }
+
+
+# --- Auth & Username ---
+@app.get("/api/auth/check-username")
+async def check_username(username: str = ""):
+    un = username.strip()
+    if len(un) < 3:
+        return {"ok": False, "reason": "Use at least 3 characters."}
+    if len(un) > 20:
+        return {"ok": False, "reason": "Maximum 20 characters."}
+    if not all(c.isalnum() or c == "_" for c in un):
+        return {"ok": False, "reason": "Only letters, numbers and underscore."}
+    low = un.lower()
+    if low in RESERVED_USERNAMES:
+        return {"ok": False, "reason": "This username is reserved."}
+    if await _get_user(low):
+        return {"ok": False, "reason": "taken"}
+    return {"ok": True}
+
+
+@app.post("/api/auth/google")
+async def auth_google(request: Request):
+    body = await request.json()
+    token = (body.get("access_token") or "").strip()
+    if not token or not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise HTTPException(400, "Google auth token missing.")
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        r = await client.get(
+            f"{SUPABASE_URL}/auth/v1/user",
+            headers={"apikey": SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"},
+        )
+        if r.status_code != 200:
+            raise HTTPException(401, "Google session invalid.")
+        g_user = r.json()
+    email = (g_user.get("email") or "").strip().lower()
+    if not email or _is_temp_email(email):
+        raise HTTPException(403, "Temporary emails are not allowed.")
+    st = await _load_state()
+    un = (st.get("email_map") or {}).get(email)
+    if un:
+        if un in (st.get("banned_users") or []):
+            raise HTTPException(403, "This account is suspended by SOLVYAONE admin.")
+        return {"email": email, "user": {"id": f"usr_{un}", "email": email, "username": un, "username_lower": un}}
+    return {"email": email, "user": None}
+
+
+@app.post("/api/auth/session")
+async def auth_session_lookup(request: Request):
+    body = await request.json()
+    email = (body.get("email") or "").strip().lower()
+    if not email or "@" not in email or _is_temp_email(email):
+        raise HTTPException(400, "Enter a valid non-temporary email.")
+    st = await _load_state()
+    un = (st.get("email_map") or {}).get(email)
+    if un and un in (st.get("banned_users") or []):
+        raise HTTPException(403, "This account is suspended by SOLVYAONE admin.")
+    if un:
+        return {"email": email, "user": {"id": f"usr_{un}", "email": email, "username": un, "username_lower": un}}
+    return {"email": email, "user": None}
+
+
+@app.post("/api/auth/claim")
+async def auth_claim(request: Request):
+    body = await request.json()
+    email = (body.get("email") or "").strip().lower()
+    raw_un = (body.get("username") or "").strip()
+    if not email or "@" not in email or _is_temp_email(email):
+        raise HTTPException(400, "Valid email required.")
+    if len(raw_un) < 3 or len(raw_un) > 20 or not all(c.isalnum() or c == "_" for c in raw_un):
+        raise HTTPException(400, "Invalid username format.")
+    low = raw_un.lower()
+    if low in RESERVED_USERNAMES:
+        raise HTTPException(400, "This username is reserved.")
+    st = await _load_state()
+    emap = dict(st.get("email_map") or {})
+    if email in emap:
+        raise HTTPException(400, "This account already has a username.")
+    if await _get_user(low):
+        raise HTTPException(409, "Username Already Taken")
+
+    await _upsert_user(low)
+    emap[email] = low
+    uemails = dict(st.get("user_emails") or {})
+    uemails[low] = email
+    st["email_map"] = emap
+    st["user_emails"] = uemails
+    log = list(st.get("log") or [])
+    log.insert(0, {"m": f"New signup: @{raw_un}", "t": int(time.time() * 1000)})
+    st["log"] = log[:40]
+    spark = list(st.get("spark") or [0, 0, 0, 0, 0, 0, 0])
+    spark[-1] = int(spark[-1]) + 1
+    st["spark"] = spark
+    await _save_state(st)
+    return {"user": {"id": f"usr_{low}", "email": email, "username": raw_un, "username_lower": low}}
+
+
+@app.get("/api/users/search")
+async def search_users(q: str = ""):
+    st = await _load_state()
+    users = await _list_users(st)
+    ql = q.strip().lstrip("@").lower()
+    res = [{"username": u["n"], "username_lower": u["n"].lower()} for u in users if not u.get("ban") and (not ql or ql in u["n"].lower())]
+    return {"users": res[:50]}
+
+
+# --- Groups ---
+@app.get("/api/groups")
+async def get_groups():
+    st = await _load_state()
+    return {"groups": st.get("groups") or []}
+
+
+@app.post("/api/groups")
+async def create_or_update_group(request: Request):
+    body = await request.json()
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = body.get("group")
+    if g and isinstance(g, dict) and g.get("id"):
+        idx = next((i for i, x in enumerate(groups) if x.get("id") == g["id"]), None)
+        if idx is not None:
+            groups[idx] = g
+        else:
+            groups.append(g)
+            log = list(st.get("log") or [])
+            log.insert(0, {"m": f"New group: {g.get('name','')}", "t": int(time.time() * 1000)})
+            st["log"] = log[:40]
+        st["groups"] = groups
+        await _save_state(st)
+    return {"groups": groups}
+
+
+# --- Real Multi-Model AI Chat ---
+class ChatReq(BaseModel):
+    question: str
+    history: List[Dict[str, str]] = []
+
+
+async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50) -> str:
+    sys_msg = (
+        "You are Solvya AI inside SOLVYAONE — a warm, helpful Indian AI assistant for communities, students, coding, tech, and daily digital problems. "
+        "Reply clearly in the user's language (English, Hindi, Hinglish, or Marathi) using short, readable bullet points and plain text (no raw HTML)."
+    )
+    temp = max(0.1, min(1.0, temp_pct / 100.0))
+    msgs = [{"role": "system", "content": sys_msg}]
+    for h in history[-6:]:
+        if h.get("r") in ("u", "a") and h.get("t"):
+            msgs.append({"role": "user" if h["r"] == "u" else "assistant", "content": h["t"][:1500]})
+    msgs.append({"role": "user", "content": question[:2000]})
+
+    if GROQ_API_KEY:
+        for model in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    r = await client.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+                        json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 900},
+                    )
+                    if r.status_code == 200:
+                        txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
+                        if txt:
+                            return txt
+            except Exception:
+                continue
+
+    if GEMINI_API_KEY:
+        for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    r = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}",
+                        json={
+                            "systemInstruction": {"parts": [{"text": sys_msg}]},
+                            "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
+                            "generationConfig": {"temperature": temp, "maxOutputTokens": 900},
+                        },
+                    )
+                    if r.status_code == 200:
+                        cands = r.json().get("candidates") or []
+                        if cands:
+                            txt = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", [])).strip()
+                            if txt:
+                                return txt
+            except Exception:
+                continue
+
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                r = await client.post(
+                    f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.1-8b-instruct",
+                    headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                    json={"messages": msgs},
+                )
+                if r.status_code == 200:
+                    txt = (r.json().get("result", {}).get("response") or "").strip()
+                    if txt:
+                        return txt
+        except Exception:
+            pass
+
+    return "Solvya AI server is ready — please add GROQ_API_KEY or GEMINI_API_KEY in Render Environment Variables."
+
+
+@app.post("/api/chat")
+async def chat_api(req: ChatReq):
+    st = await _load_state()
+    temp_pct = int((st.get("ai") or {}).get("temp") or 50)
+    ans = await _call_ai(req.question, req.history, temp_pct)
+    return {"reply": ans}
+
+
+# --- Admin API ---
+@app.post("/api/admin/login")
+async def admin_login(request: Request):
+    body = await request.json()
+    aid = (body.get("id") or "").strip().lower()
+    pw = (body.get("password") or "").strip()
+    if aid not in ("admin", ADMIN_EMAIL) or not hmac.compare_digest(pw, ADMIN_PASS):
+        raise HTTPException(401, "Wrong ID or password")
+    return {"token": _sign_token(f"owner:{aid}"), "role": "owner"}
+
+
+@app.post("/api/admin/team-qr-login")
+async def team_qr_login(request: Request):
+    body = await request.json()
+    code = (body.get("code") or "").strip().upper()
+    st = await _load_state()
+    team = list(st.get("team") or [])
+    m = next((x for x in team if x.get("id") == code), None)
+    if not m:
+        raise HTTPException(401, "Invalid member code")
+    if (m.get("exp") or 0) < int(time.time() * 1000) and not m.get("used"):
+        raise HTTPException(401, "QR expired")
+    m["used"] = 1
+    st["team"] = team
+    log = list(st.get("log") or [])
+    log.insert(0, {"m": f"{m.get('n','Member')} logged in", "t": int(time.time() * 1000)})
+    st["log"] = log[:40]
+    await _save_state(st)
+    return {"token": _sign_token(f"team:{code}"), "role": "team", "id": code, "member": m}
+
+
+async def _require_admin(tok: Optional[str]) -> Dict[str, Any]:
+    p = _verify_token(tok)
+    if not p:
+        raise HTTPException(401, "Unauthorized")
+    st = await _load_state()
+    if p.startswith("team:"):
+        tid = p.split(":", 1)[1]
+        if not any(x.get("id") == tid for x in (st.get("team") or [])):
+            raise HTTPException(401, "Access removed by admin")
+    return st
+
+
+@app.get("/api/admin/state")
+async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
+    st = await _require_admin(x_solvya_admin)
+    out = dict(st)
+    out["users"] = await _list_users(st)
+    return out
+
+
+@app.post("/api/admin/state")
+async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
+    st = await _require_admin(x_solvya_admin)
+    body = await request.json()
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users"):
+        if k in body:
+            st[k] = body[k]
+    await _save_state(st)
+    return {"status": "ok"}
