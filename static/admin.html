@@ -63,7 +63,7 @@ const K='sv_admin',L='sv_live',I='sv_inbox';
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SEC=[['dash','Dashboard'],['users','Users'],['groups','Communities & Groups'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['subs','Subscriptions'],['ann','Announcements'],['site','Site Content'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
+const SEC=[['dash','Dashboard'],['abuse','🚨 Abuse & Chats'],['users','👥 Users (Full Control)'],['groups','💬 Chat with Group'],['subs','💳 Paid Plans & Ads'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['ann','Announcements'],['site','Site Content'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
 const def={users:[{n:'Aarav Mehta',e:'aarav@mail.com',ban:0},{n:'Sneha Rao',e:'sneha@mail.com',ban:0},{n:'Rohan Das',e:'rohan@mail.com',ban:1}],
 groups:[{n:'Design Hub',m:1240,c:'#5b5bf0'},{n:'Startup Circle',m:860,c:'#ec4899'},{n:'Code Club',m:2310,c:'#0ea5a4'}],
 posts:[{a:'Sneha Rao',t:'Launching my first app today!',s:'ok'},{a:'Rohan Das',t:'Buy cheap followers here',s:'wa'}],
@@ -71,7 +71,7 @@ reports:[{t:'Spam post in Startup Circle',s:0},{t:'Fake profile reported',s:1},{
 ai:{model:'Balanced',temp:50,mod:1,sum:1,chat:0},
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
 ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{title:'Everything you need, in one place',tag:'Connect. Share. Grow.',body:'SolvyaOne brings communities, groups and calls together.'},
-sec:{twofa:1,ip:0,lock:1},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
+sec:{twofa:1,ip:0,lock:1},money:{ads:1,payments:0},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
 let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
 try{sess=JSON.parse(sessionStorage.getItem('sv_sess'))}catch(e){}
 if(!sess)sess={role:'none'};
@@ -111,7 +111,18 @@ dashOld(){const rev=S.plans.reduce((a,p)=>a+p.p*p.u,0),mx=Math.max(...S.spark);
 return `<div class="grid"><div class="card stat g1"><b>${S.users.length}</b><span>Users (live)</span></div><div class="card stat g2"><b>${S.posts.length}</b><span>Posts</span></div><div class="card stat g3"><b>${S.reports.filter(r=>r.s<2).length}</b><span>Open reports</span></div><div class="card stat g4"><b>$${rev}</b><span>Monthly revenue</span></div></div>
 <div class="card"><b>Signups this week</b><div class="bars" style="margin:14px 0 24px">${S.spark.map((v,i)=>`<i style="height:${v/mx*100}%"><em>${'MTWTFSS'[i]}</em></i>`).join('')}</div></div>
 <div class="card"><b>Live feed</b>${S.log.slice(0,5).map(l=>`<div class="row"><span class="mu">${tm(l.t)}</span><span>${esc(l.m)}</span></div>`).join('')}</div>`},
-users(){return `<h2>Users (${S.users.length})</h2><div class="card act"><b>+ Add User</b><div style="display:grid;gap:8px;margin-top:8px"><input id="nuName" placeholder="Username (e.g. kavya_01)"><input id="nuMail" placeholder="Email (e.g. kavya@gmail.com)"><button class="btn act" onclick="addU()">+ Add User</button></div></div><div class="card">${S.users.map((u,i)=>`<div class="row"><div class="av">${esc((u.n||'U')[0].toUpperCase())}</div><div class="f1"><b>@${esc(u.n||'user')}</b><div class="mu">${esc(u.e||'Google User')}</div></div><span class="tag ${u.ban?'er':'ok'}">${u.ban?'Banned':'Active'}</span><button class="btn g s act" onclick="ban(${i})">${u.ban?'Unban':'Ban'}</button></div>`).join('')||'<div class="mu">No users yet.</div>'}</div>`},
+abuse(){
+  const ab=(S.reports||[]).filter(r=>String(r.t||'').includes('Abuse')||String(r.t||'').includes('🚫'));
+  const gchats=(S.groups||[]).flatMap((g,gi)=>(g.msgs||[]).map((m,mi)=>({g:g.name||g.n||'Group',gi,mi,u:m.u,t:m.t})));
+  return `<h2>🚨 Abuse Alerts &amp; Chat Monitor</h2>
+  <div class="card" style="background:rgba(18,164,107,.1);border-color:rgba(18,164,107,.3)"><b>🛡️ Strict Word Blocking: ON</b><div class="mu">Any abusive English, Hindi or Hinglish word anywhere on SOLVYAONE is blocked instantly and logged below with @username.</div></div>
+  <div class="card"><b>Abuse Violations (${ab.length})</b>${ab.length?ab.map((r,i)=>{
+    const m=String(r.t||'').match(/@([a-z0-9_]+)/i), who=m?m[1]:'';
+    return `<div class="row"><div class="f1"><b style="color:var(--er)">${esc(r.t)}</b></div>${who?`<button class="btn er s act" onclick="banByName('${esc(who)}')">Ban @${esc(who)}</button>`:''}</div>`;
+  }).join(''):'<div class="mu" style="margin-top:6px">No abuse attempts detected yet.</div>'}</div>
+  <div class="card"><b>All Group Chats (${gchats.length})</b>${gchats.length?gchats.slice(-20).reverse().map(c=>`<div class="row"><div class="f1"><b>@${esc(c.u)}</b> <span class="tag">${esc(c.g)}</span><div>${esc(c.t)}</div></div><button class="btn er s act" onclick="S.groups[${c.gi}].msgs.splice(${c.mi},1);lg('Deleted msg by @${esc(c.u)}');save();render()">Delete</button></div>`).join(''):'<div class="mu" style="margin-top:6px">No group chat messages yet.</div>'}</div>`;
+},
+users(){return `<h2>Users (${S.users.length})</h2><div class="card act"><b>+ Add User</b><div style="display:grid;gap:8px;margin-top:8px"><input id="nuName" placeholder="Username (e.g. kavya_01)"><input id="nuMail" placeholder="Email (e.g. kavya@gmail.com)"><button class="btn act" onclick="addU()">+ Add User</button></div></div><div class="card">${S.users.map((u,i)=>`<div class="row"><div class="av">${esc((u.n||'U')[0].toUpperCase())}</div><div class="f1"><b>@${esc(u.n||'user')}</b><div class="mu">${esc(u.e||'Google User')}</div></div><span class="tag ${u.ban?'er':'ok'}">${u.ban?'Banned':'Active'}</span><button class="btn g s act" onclick="ban(${i})">${u.ban?'Unban':'Ban'}</button><button class="btn er s act" onclick="delU('${esc(u.n)}')">Del</button></div>`).join('')||'<div class="mu">No users yet.</div>'}</div>`},
 groups(){
   const cats=['🎓 Student Groups','🏘 Society Groups','🌍 Public Communities'];
   const cols=['#5b5bf0','#ec4899','#0ea5a4','#f59e0b'];
@@ -144,7 +155,13 @@ posts(){return `<h2>Posts</h2>${S.posts.map((p,i)=>`<div class="card"><div class
 reports(){const c=['Open','In review','Resolved'];return `<h2>Reports</h2><div class="kan">${c.map((n,k)=>`<div><h4>${n} (${S.reports.filter(r=>r.s===k).length})</h4>${S.reports.map((r,i)=>r.s!==k?'':`<div class="card">${esc(r.t)}<div style="margin-top:6px">${k<2?`<button class="btn s act" onclick="S.reports[${i}].s=${k+1};lg('Report moved');save();render()">Move →</button>`:'<span class="tag ok">Done</span>'}</div></div>`).join('')}</div>`).join('')}</div>`},
 ai(){const a=S.ai;return `<h2>AI Settings</h2><div class="card"><label class="mu">Model</label><select class="act" onchange="S.ai.model=this.value;lg('AI model: '+this.value);save()">${['Fast','Balanced','Smart'].map(m=>`<option ${a.model===m?'selected':''}>${m}</option>`).join('')}</select><label class="mu" style="display:block;margin-top:12px">Creativity: <b id="tv">${a.temp}</b>%</label><input class="act" type="range" min="0" max="100" value="${a.temp}" oninput="tv.textContent=this.value;S.ai.temp=+this.value" onchange="lg('Creativity '+this.value);save()"></div>
 <div class="card">${[['mod','AI content moderation'],['sum','Auto post summaries'],['chat','Public AI chatbot']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(a[k],`S.ai.${k}=${a[k]?0:1};lg('AI ${n}');save();render()`)}</div>`).join('')}</div>`},
-subs(){return `<h2>Paid Plans &amp; Subscriptions</h2><div class="card act"><b>+ Add Paid Plan</b><div style="display:grid;gap:8px;margin-top:8px"><input id="plN" placeholder="Plan name (e.g. Pro Student)"><input id="plP" type="number" placeholder="Price per month (₹)"><button class="btn act" onclick="addP()">+ Add Plan</button></div></div><div class="plans">${S.plans.map((p,i)=>`<div class="card ${p.pop?'pop':''}"><div class="mu">${esc(p.n)}${p.pop?' · Popular':''}</div><b>₹${p.p}</b><div class="mu">per month</div><p>${p.u||0} subscribers</p><div class="tag">₹${(p.p||0)*(p.u||0)}/mo</div><div style="margin-top:8px"><button class="btn er s act" onclick="S.plans.splice(${i},1);save();render()">Delete</button></div></div>`).join('')}</div>`},
+subs(){const mn=S.money||{ads:1,payments:0};return `<h2>💳 Paid Plans &amp; Monetization</h2>
+<div class="card"><b>Money &amp; Ads Controls</b>
+  <div class="row"><div class="f1"><b>📢 Show ads (Google AdSense)</b><div class="mu">Ads are hidden for paid plan users</div></div>${tg(mn.ads,`S.money=S.money||{ads:1,payments:0};S.money.ads=S.money.ads?0:1;lg('AdSense: '+(S.money.ads?'ON':'OFF'));save();render()`)}</div>
+  <div class="row"><div class="f1"><b>💳 Payment gateway connected (Razorpay)</b><div class="mu">Switch on after adding Razorpay links below</div></div>${tg(mn.payments,`S.money=S.money||{ads:1,payments:0};S.money.payments=S.money.payments?0:1;lg('Payment gateway: '+(S.money.payments?'ON':'OFF'));save();render()`)}</div>
+</div>
+<div class="card act"><b>+ Add Paid Plan (Razorpay)</b><div style="display:grid;gap:8px;margin-top:8px"><input id="plN" placeholder="Plan name (e.g. Pro Student)"><input id="plP" type="number" placeholder="Price per month (₹)"><input id="plR" placeholder="Razorpay link (https://rzp.io/l/...)"><button class="btn act" onclick="addP()">+ Add Plan</button></div></div>
+<div class="plans">${S.plans.map((p,i)=>`<div class="card ${p.pop?'pop':''}"><div class="mu">${esc(p.n)}${p.pop?' · Popular':''}</div><b>₹${p.p}</b><div class="mu">per month</div><p>${p.u||0} subscribers</p><div class="tag">${p.payLink?'💳 Razorpay ON':'No link'}</div><div style="margin-top:8px"><button class="btn er s act" onclick="S.plans.splice(${i},1);save();render()">Delete</button></div></div>`).join('')}</div>`},
 ann(){return `<h2>Announcements</h2><div class="card act"><input id="an" placeholder="Write an announcement"><button class="btn act" style="margin-top:8px" onclick="addA()">Add (goes live on Publish)</button></div><div class="card tl">${S.ann.map((a,i)=>`<div><b>${esc(a.t)}</b> ${tg(a.on,`S.ann[${i}].on=${a.on?0:1};save();render()`)}<button class="btn g s act" onclick="S.ann.splice(${i},1);save();render()">✕</button></div>`).join('')}</div>`},
 site(){const d=S.draft,lv=ld(L,null);return `<h2>Site Content</h2><div class="card act"><label class="mu">Headline</label><input value="${esc(d.title)}" oninput="S.draft.title=this.value;save();pv()"><label class="mu">Tagline</label><input value="${esc(d.tag)}" oninput="S.draft.tag=this.value;save();pv()"><label class="mu">Body</label><textarea oninput="S.draft.body=this.value;save();pv()">${esc(d.body)}</textarea></div><div class="card"><b>Draft preview</b><div class="site" style="margin-top:8px"><div class="hero"><div id="pt2" class="mu" style="color:#fffc">${esc(d.tag)}</div><h1 id="pt1">${esc(d.title)}</h1><div id="pt3">${esc(d.body)}</div></div></div><p class="mu">${lv?'Main site last published '+tm(lv.at):'Not published yet'} · press Publish live above.</p></div>`},
 sec(){const s=S.sec,sc=40+(s.twofa?30:0)+(s.ip?15:0)+(s.lock?15:0);return `<h2>Security</h2><div class="card" style="display:flex;gap:16px;align-items:center"><div class="ring" style="--v:${sc}"><span>${sc}</span></div><div><b>Security score</b><div class="mu">Turn on every protection to reach 100</div></div></div><div class="card">${[['twofa','Two-factor login'],['ip','IP allow-list'],['lock','Auto-lock after 5 failed logins']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(s[k],`S.sec.${k}=${s[k]?0:1};lg('Security: ${n}');save();render()`)}</div>`).join('')}</div>`},
@@ -155,7 +172,9 @@ function login(){return `<h2>Team Login</h2><div class="card"><p class="mu">Past
 function siteView(){return `<main style="padding-top:8px"><div class="card row" style="padding:10px 14px"><div class="f1"><b>🌐 Live SOLVYAONE Main Site</b><div class="mu">https://solvyaone.online/</div></div><a class="btn s" href="/" target="_blank" style="text-decoration:none">Open Full ↗</a></div><iframe src="/" title="SOLVYAONE Main Site" style="width:100%;height:76vh;border:1px solid var(--bd);border-radius:18px;background:#FAF9F7"></iframe></main>`}
 function pv(){const d=S.draft;['pt1','pt2','pt3'].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.textContent=[d.title,d.tag,d.body][i]})}
 function addU(){const n=(document.getElementById('nuName')?.value||'').trim().toLowerCase().replace(/[^a-z0-9_]/g,''),e=(document.getElementById('nuMail')?.value||'').trim();if(n.length<3){toast('Min 3 chars username');return}S.users.unshift({n,e:e||'added@solvyaone.online',ban:0});lg('Added user @'+n);save();render();toast('User added ✓')}
-function addP(){const n=(document.getElementById('plN')?.value||'').trim(),p=+(document.getElementById('plP')?.value||0);if(!n){toast('Enter plan name');return}S.plans.push({n,p,u:0});lg('Added plan '+n);save();render();toast('Plan added ✓')}
+function addP(){const n=(document.getElementById('plN')?.value||'').trim(),p=+(document.getElementById('plP')?.value||0),rz=(document.getElementById('plR')?.value||'').trim();if(!n){toast('Enter plan name');return}S.plans.push({n,p,u:0,payLink:rz,payOn:!!rz});lg('Added plan '+n);save();render();toast('Plan added ✓')}
+function banByName(u){const x=S.users.find(k=>String(k.n).toLowerCase()===u.toLowerCase());if(x){x.ban=1}else{S.users.unshift({n:u,e:'flagged',ban:1})}lg('Banned @'+u+' for abuse');save();render();toast('🚫 Banned @'+u)}
+function delU(u){if(!confirm('Delete @'+u+' permanently?'))return;S.users=S.users.filter(x=>String(x.n).toLowerCase()!==u.toLowerCase());if(admTok)fetch('/api/admin/delete-user',{method:'POST',headers:{'Content-Type':'application/json','X-Solvya-Admin':admTok},body:JSON.stringify({username:u})}).catch(()=>{});lg('Deleted @'+u);save();render();toast('Deleted @'+u)}
 function ban(i){S.users[i].ban^=1;lg((S.users[i].ban?'Banned ':'Unbanned ')+S.users[i].n);save();render()}
 function addG(){
   const v=gn.value.trim(), d=(document.getElementById('gd')?.value||'').trim(), ct=+(document.getElementById('gc')?.value||0), pv=(document.getElementById('gp')?.value==='1');
@@ -251,7 +270,7 @@ window.save = function(){
     body: JSON.stringify({
       groups:S.groups, posts:S.posts, reports:S.reports, ai:S.ai,
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
-      sec:S.sec, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+      sec:S.sec, money:S.money, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
   }).catch(()=>{});
 };
@@ -266,7 +285,7 @@ window.syncNow = async function(force){
       }
       if(r.ok){
         const st = await r.json();
-        ["users","groups","posts","reports","ai","plans","ann","draft","sec","log","team","spark"].forEach(k=>{
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","log","team","spark"].forEach(k=>{
           if(st[k] !== undefined) S[k] = st[k];
         });
         if(st.live) sv(L, st.live);
