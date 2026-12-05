@@ -108,6 +108,14 @@ _MEM_STATE: Dict[str, Any] = {
     "live": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place.", "ann": [], "at": int(time.time() * 1000)},
     "sec": {"twofa": 1, "ip": 0, "lock": 1},
     "money": {"ads": True, "payments": False},
+    "group_features": [
+        {"id": "chat", "on": True, "title": "Chat", "desc": "Real-time chat with @username", "icon": "💬"},
+        {"id": "voice", "on": True, "title": "Voice Call", "desc": "Group audio room (max 10)", "icon": "📞"},
+        {"id": "video", "on": True, "title": "Video Call", "desc": "Group video session (max 10)", "icon": "📹"},
+        {"id": "study", "on": True, "title": "Study Room", "desc": "Questions & notes", "icon": "📚"},
+        {"id": "ai", "on": True, "title": "AI Assistant", "desc": "Solvya AI helper", "icon": "✨"},
+        {"id": "events", "on": True, "title": "Events", "desc": "Schedules & meetups", "icon": "📅"},
+    ],
     "tutorial": {
         "enabled": True,
         "default_lang": "en",
@@ -181,7 +189,7 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
-    if not _MEM_STATE.get("groups_seeded"):
+    if not _MEM_STATE.get("groups_seeded", "group_features"):
         _MEM_STATE["groups_seeded"] = True
         if not _MEM_STATE.get("groups"):
             _MEM_STATE["groups"] = [
@@ -364,6 +372,7 @@ async def get_public():
         "plans": st.get("plans") or [],
         "font": st.get("font") or "Inter",
         "groups": st.get("groups") or [],
+        "group_features": st.get("group_features") or DEFAULT_STATE.get("group_features") or [],
         "tutorial": st.get("tutorial") or DEFAULT_STATE.get("tutorial") or {},
     }
 
@@ -716,13 +725,31 @@ async def chat_api(req: ChatReq):
 
 
 
+
+_GROUP_TYPING: Dict[str, Dict[str, float]] = {}
+
+
+@app.post("/api/groups/typing")
+async def post_group_typing(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    un = str(b.get("username") or "").strip().lstrip("@")
+    if gid and un:
+        _GROUP_TYPING.setdefault(gid, {})[un] = time.time()
+    return {"ok": True}
+
 @app.get("/api/groups/{gid}")
 async def get_single_group(gid: str):
     st = await _load_state()
     g = next((x for x in (st.get("groups") or []) if x.get("id") == gid or x.get("code") == gid), None)
     if not g:
         raise HTTPException(404, "Group not found")
-    return {"group": g}
+    now = time.time()
+    tmap = _GROUP_TYPING.get(gid) or {}
+    typing_users = [u for u, ts in list(tmap.items()) if now - ts < 3.5]
+    _GROUP_TYPING[gid] = {u: ts for u, ts in tmap.items() if now - ts < 3.5}
+    call_peers = [u for u, ts in (_RTC_ROOMS.get(gid) or {}).items() if now - ts < 35]
+    return {"group": g, "typing": typing_users, "call_peers": call_peers}
 
 
 @app.post("/api/groups/message")
@@ -846,9 +873,11 @@ async def rtc_join(request: Request):
     stale = [k for k, ts in room.items() if now - ts > 35]
     for k in stale:
         room.pop(k, None)
+    if un not in room and len(room) >= 10:
+        raise HTTPException(403, "Call is full (maximum 10 members allowed).")
     peers = [k for k in room.keys() if k != un]
     room[un] = now
-    return {"peers": peers, "mode": mode}
+    return {"peers": peers, "mode": mode, "all_peers": list(room.keys())}
 
 
 @app.post("/api/rtc/signal")
@@ -857,8 +886,12 @@ async def rtc_signal(request: Request):
     gid = str(b.get("group_id") or "").strip()
     frm = str(b.get("from") or "").strip().lower()
     to = str(b.get("to") or "").strip().lower()
-    if not gid or not frm or not to:
+    if not gid or not frm:
         raise HTTPException(400, "missing fields")
+    if b.get("type") == "kick" and to:
+        (_RTC_ROOMS.get(gid) or {}).pop(to, None)
+    if not to:
+        return {"ok": True}
     qkey = f"{gid}:{to}"
     q = _RTC_QUEUE.setdefault(qkey, [])
     q.append({"from": frm, "type": b.get("type"), "payload": b.get("payload"), "ts": time.time()})
