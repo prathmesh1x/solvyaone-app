@@ -103,6 +103,7 @@ _MEM_STATE: Dict[str, Any] = {
     "draft": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place."},
     "live": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place.", "ann": [], "at": int(time.time() * 1000)},
     "sec": {"twofa": 1, "ip": 0, "lock": 1},
+    "money": {"ads": True, "payments": False},
     "log": [{"m": "SOLVYAONE backend live", "t": int(time.time() * 1000)}],
     "team": [],
     "spark": [0, 0, 0, 0, 0, 0, 1],
@@ -323,6 +324,8 @@ async def get_public():
         "supabaseAnonKey": SUPABASE_ANON_KEY,
         "live": st.get("live") or {},
         "ai": st.get("ai") or {},
+        "money": st.get("money") or {"ads": True, "payments": False},
+        "plans": st.get("plans") or [],
         "groups": st.get("groups") or [],
     }
 
@@ -531,6 +534,7 @@ async def regen_group_invite(request: Request):
 class ChatReq(BaseModel):
     question: str
     history: List[Dict[str, str]] = []
+    username: Optional[str] = None
 
 
 async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50) -> str:
@@ -639,7 +643,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
 @app.post("/api/chat")
 async def chat_api(req: ChatReq):
     if _has_abuse(req.question):
-        await _log_abuse("chat_user", "Solvya AI", req.question)
+        await _log_abuse((req.username or "user").lstrip("@"), "Solvya AI", req.question)
         raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.")
     st = await _load_state()
     temp_pct = int((st.get("ai") or {}).get("temp") or 50)
@@ -702,8 +706,32 @@ async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
 async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
     st = await _require_admin(x_solvya_admin)
     body = await request.json()
-    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users"):
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans"):
         if k in body:
             st[k] = body[k]
+    await _save_state(st)
+    return {"status": "ok"}
+
+
+@app.post("/api/admin/delete-user")
+async def admin_delete_user(request: Request, x_solvya_admin: Optional[str] = Header(None)):
+    st = await _require_admin(x_solvya_admin)
+    body = await request.json()
+    un = (body.get("username") or "").strip().lower().lstrip("@")
+    if not un:
+        raise HTTPException(400, "Username required")
+    _MEM_USERS.pop(un, None)
+    if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                await client.delete(f"{SUPABASE_URL}/rest/v1/solvya_users?username=eq.{un}", headers=_sb_headers())
+        except Exception:
+            pass
+    emap = dict(st.get("email_map") or {})
+    st["email_map"] = {k: v for k, v in emap.items() if v != un}
+    uemails = dict(st.get("user_emails") or {})
+    uemails.pop(un, None)
+    st["user_emails"] = uemails
+    st["banned_users"] = [x for x in (st.get("banned_users") or []) if x != un]
     await _save_state(st)
     return {"status": "ok"}
