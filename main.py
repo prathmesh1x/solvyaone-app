@@ -431,23 +431,45 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     errs = []
 
     if GROQ_API_KEY:
-        for model in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+        g_hdrs = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)",
+        }
+        g_models = [
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3-32b",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+        ]
+        # Auto-discover enabled models from Groq /v1/models
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                mr = await client.get("https://api.groq.com/openai/v1/models", headers=g_hdrs)
+                if mr.status_code == 200:
+                    live_ids = [
+                        m["id"] for m in (mr.json().get("data") or [])
+                        if m.get("id") and not any(x in m["id"].lower() for x in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed"))
+                    ]
+                    if live_ids:
+                        g_models = live_ids + [m for m in g_models if m not in live_ids]
+        except Exception:
+            pass
+        for model in g_models[:6]:
             try:
                 async with httpx.AsyncClient(timeout=20.0) as client:
                     r = await client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {GROQ_API_KEY}",
-                            "Content-Type": "application/json",
-                            "User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)",
-                        },
+                        headers=g_hdrs,
                         json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 900},
                     )
                     if r.status_code == 200:
                         txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
                         if txt:
                             return txt
-                    errs.append(f"Groq {r.status_code}: {r.text[:120]}")
+                    errs.append(f"Groq({model}) {r.status_code}: {r.text[:100]}")
             except Exception as ex:
                 errs.append(f"Groq err: {ex}")
                 continue
