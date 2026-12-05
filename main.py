@@ -108,6 +108,20 @@ _MEM_STATE: Dict[str, Any] = {
     "live": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place.", "ann": [], "at": int(time.time() * 1000)},
     "sec": {"twofa": 1, "ip": 0, "lock": 1},
     "money": {"ads": True, "payments": False},
+    "tutorial": {
+        "enabled": True,
+        "default_lang": "en",
+        "title": "How to Use SOLVYAONE",
+        "subtitle": "Step-by-step guide in English & all Indian languages",
+        "steps": [
+            {"id": "qr", "on": True, "title": "Join Group via QR or Link"},
+            {"id": "chat", "on": True, "title": "Group Chat & @username"},
+            {"id": "voice_msg", "on": True, "title": "Record & Send Voice Note"},
+            {"id": "voice_call", "on": True, "title": "Voice Call in Group"},
+            {"id": "video_call", "on": True, "title": "Video Call in Group"},
+            {"id": "owner", "on": True, "title": "Owner & Admin Controls"},
+        ],
+    },
     "log": [{"m": "SOLVYAONE backend live", "t": int(time.time() * 1000)}],
     "team": [],
     "spark": [0, 0, 0, 0, 0, 0, 1],
@@ -332,6 +346,7 @@ async def get_public():
         "plans": st.get("plans") or [],
         "font": st.get("font") or "Inter",
         "groups": st.get("groups") or [],
+        "tutorial": st.get("tutorial") or DEFAULT_STATE.get("tutorial") or {},
     }
 
 
@@ -537,12 +552,13 @@ async def regen_group_invite(request: Request):
 
 # --- Real Multi-Model AI Chat ---
 class ChatReq(BaseModel):
-    question: str
+    question: str = ""
     history: List[Dict[str, str]] = []
     username: Optional[str] = None
+    attachments: List[Dict[str, Any]] = []
 
 
-async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50, ai_cfg: Optional[Dict[str, Any]] = None) -> str:
+async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50, ai_cfg: Optional[Dict[str, Any]] = None, attachments: Optional[List[Dict[str, Any]]] = None) -> str:
     cfg = ai_cfg or {}
     custom_p = (cfg.get("prompt") or "").strip()
     rep_len = cfg.get("len") or "Medium"
@@ -555,7 +571,24 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     for h in history[-6:]:
         if h.get("r") in ("u", "a") and h.get("t"):
             msgs.append({"role": "user" if h["r"] == "u" else "assistant", "content": h["t"][:1500]})
-    msgs.append({"role": "user", "content": question[:2000]})
+    atts = attachments or []
+    img_atts = [a for a in atts if str(a.get("type", "")).startswith("image/") and str(a.get("data", "")).startswith("data:image/")]
+    file_notes = []
+    for a in atts:
+        if not str(a.get("type", "")).startswith("image/"):
+            nm = str(a.get("name") or "file")[:80]
+            txt_sn = str(a.get("text") or "")[:3000]
+            file_notes.append(f"[Attached file: {nm}]" + (f"\n{txt_sn}" if txt_sn else ""))
+    q_full = (question[:2000] or ("Please analyze the attached file/image." if atts else ""))
+    if file_notes:
+        q_full = q_full + "\n\n" + "\n\n".join(file_notes)
+    if img_atts:
+        content_parts = [{"type": "text", "text": q_full}]
+        for ia in img_atts[:2]:
+            content_parts.append({"type": "image_url", "image_url": {"url": ia["data"]}})
+        msgs.append({"role": "user", "content": content_parts})
+    else:
+        msgs.append({"role": "user", "content": q_full})
     errs = []
 
     if GROQ_API_KEY:
@@ -564,7 +597,10 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
             "Content-Type": "application/json",
             "User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)",
         }
-        g_models = [
+        g_models = (
+            ["meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]
+            if img_atts else []
+        ) + [
             "llama-3.3-70b-versatile",
             "meta-llama/llama-4-scout-17b-16e-instruct",
             "openai/gpt-oss-120b",
@@ -656,7 +692,7 @@ async def chat_api(req: ChatReq):
     st = await _load_state()
     ai_cfg = st.get("ai") or {}
     temp_pct = int(ai_cfg.get("temp") or 50)
-    ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg)
+    ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
     return {"reply": ans}
 
 
