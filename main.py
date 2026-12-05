@@ -43,25 +43,29 @@ _ABUSE_WORDS = {
     "lund", "suar", "kutta", "kutte", "kutti", "ullu", "mc", "bc",
 }
 
-def _has_abuse(text: str) -> bool:
+def _find_abuse_word(text: str) -> str:
     if not text:
-        return False
+        return ""
     low = text.lower()
-    tokens = set(_re.findall(r"[a-z0-9]+", low))
-    if tokens & _ABUSE_WORDS:
-        return True
-    # Also catch obfuscated words like f.u.c.k or b*s*d*k
+    tokens = _re.findall(r"[a-z0-9]+", low)
+    for tok in tokens:
+        if tok in _ABUSE_WORDS:
+            return tok
     compact = _re.sub(r"[^a-z]", "", low)
     for w in ("madarchod", "bhenchod", "behenchod", "bhosdike", "chutiya", "motherfucker", "asshole", "randi", "haramkhor"):
         if w in compact:
-            return True
-    return False
+            return w
+    return ""
+
+def _has_abuse(text: str) -> bool:
+    return bool(_find_abuse_word(text))
 
 async def _log_abuse(who: str, where: str, snippet: str):
     st = await _load_state()
     now_ms = int(time.time() * 1000)
+    bad_w = _find_abuse_word(snippet) or "blocked_word"
     reps = list(st.get("reports") or [])
-    reps.insert(0, {"t": f"🚫 Abuse blocked (@{who or 'user'} in {where}): {snippet[:60]}", "s": 0})
+    reps.insert(0, {"t": f"🚫 Abuse blocked (@{who or 'user'} in {where}) · Word: \"{bad_w}\"", "u": who or "user", "w": bad_w, "where": where, "msg": snippet[:80], "ts": now_ms, "s": 0})
     st["reports"] = reps[:50]
     log = list(st.get("log") or [])
     log.insert(0, {"m": f"🚫 Abuse blocked from @{who or 'user'} ({where})", "t": now_ms})
@@ -326,6 +330,7 @@ async def get_public():
         "ai": st.get("ai") or {},
         "money": st.get("money") or {"ads": True, "payments": False},
         "plans": st.get("plans") or [],
+        "font": st.get("font") or "Inter",
         "groups": st.get("groups") or [],
     }
 
@@ -537,11 +542,14 @@ class ChatReq(BaseModel):
     username: Optional[str] = None
 
 
-async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50) -> str:
+async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50, ai_cfg: Optional[Dict[str, Any]] = None) -> str:
+    cfg = ai_cfg or {}
+    custom_p = (cfg.get("prompt") or "").strip()
+    rep_len = cfg.get("len") or "Medium"
+    len_hint = {"Short": "Keep replies under 3 sentences.", "Medium": "Keep replies clear and concise.", "Detailed": "Provide thorough step-by-step explanations."}.get(rep_len, "")
     sys_msg = (
-        "You are Solvya AI inside SOLVYAONE — a warm, helpful Indian AI assistant for communities, students, coding, tech, and daily digital problems. "
-        "Always reply in the exact language of the user's latest message (English for English, Hindi/Hinglish for Hindi, Marathi for Marathi — never Arabic unless asked). Use clean short paragraphs or • bullets without raw markdown stars."
-    )
+        (custom_p + " ") if custom_p else "You are Solvya AI inside SOLVYAONE — a warm, helpful Indian AI assistant for communities, students, coding, tech, and daily digital problems. "
+    ) + f"Always reply in the exact language of the user's latest message (never Arabic unless asked). {len_hint} Use clean short paragraphs or • bullets without raw markdown stars."
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
     for h in history[-6:]:
@@ -646,8 +654,9 @@ async def chat_api(req: ChatReq):
         await _log_abuse((req.username or "user").lstrip("@"), "Solvya AI", req.question)
         raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.")
     st = await _load_state()
-    temp_pct = int((st.get("ai") or {}).get("temp") or 50)
-    ans = await _call_ai(req.question, req.history, temp_pct)
+    ai_cfg = st.get("ai") or {}
+    temp_pct = int(ai_cfg.get("temp") or 50)
+    ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg)
     return {"reply": ans}
 
 
@@ -706,7 +715,7 @@ async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
 async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
     st = await _require_admin(x_solvya_admin)
     body = await request.json()
-    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans"):
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings"):
         if k in body:
             st[k] = body[k]
     await _save_state(st)
