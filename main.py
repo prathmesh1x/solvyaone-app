@@ -771,7 +771,7 @@ async def post_group_message(request: Request):
         raise HTTPException(404, "Group not found")
     msgs = list(g.get("msgs") or [])
     msgs.append({"u": un, "t": txt, "atts": atts[:2], "ts": int(time.time() * 1000)})
-    g["msgs"] = msgs[-120:]
+    g["msgs"] = msgs[-200:]
     st["groups"] = groups
     await _save_state(st)
     return {"group": g}
@@ -848,7 +848,7 @@ async def manage_group_member(request: Request):
         mems = [m for m in mems if m != target]
     g["members"] = mems
     g["reqs"] = reqs
-    g["msgs"] = msgs[-120:]
+    g["msgs"] = msgs[-200:]
     st["groups"] = groups
     await _save_state(st)
     return {"group": g}
