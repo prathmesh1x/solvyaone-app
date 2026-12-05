@@ -156,7 +156,17 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 .langpop button{border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 11px;border-radius:10px;font:500 13px inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
 .langpop button.sel{background:var(--acc);color:#fff}
 
-</style></head><body>
+
+.qr-scan-btn{background:linear-gradient(135deg,#D97757,#b85435);color:#fff;border:0;border-radius:999px;padding:8px 13px;font:600 12.5px inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(217,119,87,.32);animation:qrPulse 2.2s infinite}
+@keyframes qrPulse{0%,100%{box-shadow:0 4px 14px rgba(217,119,87,.3)}50%{box-shadow:0 6px 22px rgba(217,119,87,.58)}}
+.qr-box{position:relative;width:240px;height:240px;margin:10px auto;border-radius:22px;overflow:hidden;background:#141413;border:2px solid rgba(217,119,87,.5);box-shadow:0 12px 30px rgba(0,0,0,.22)}
+.qr-box video{width:100%;height:100%;object-fit:cover;display:block}
+.qr-laser{position:absolute;left:14px;right:14px;height:2.5px;background:linear-gradient(90deg,transparent,#ff6b4a,transparent);box-shadow:0 0 12px #ff6b4a;animation:qrLaser 2s ease-in-out infinite}
+@keyframes qrLaser{0%,100%{top:18px}50%{top:216px}}
+.qr-corners{position:absolute;inset:12px;border:2px dashed rgba(255,255,255,.35);border-radius:14px;pointer-events:none}
+
+</style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head><body>
 
 <!-- LOGIN -->
 <section class="screen" id="login">
@@ -398,8 +408,11 @@ function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=nul
  ['#fCam','#fImg','#fDoc'].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>{drawAttBar('#attbar',sync);sync()});el.value=''}});
  const send=async()=>{const t=q.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];chat.push({r:'u',t:t||'Analyze attached file',atts},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
  $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()};sync()}
-let rtcTimer=null,rtcPeers={},rtcRoom=null;
+let rtcTimer=null,rtcPeers={},rtcRoom=null,gChatTimer=null,qrStream=null,qrScanTimer=null;
 function stopMedia(){
+ if(gChatTimer){clearInterval(gChatTimer);gChatTimer=null}
+ if(qrScanTimer){clearInterval(qrScanTimer);qrScanTimer=null}
+ if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null}
  if(rtcTimer){clearInterval(rtcTimer);rtcTimer=null}
  Object.values(rtcPeers).forEach(pc=>{try{pc.close()}catch(e){}});rtcPeers={};
  if(rtcRoom&&me){fetch('/api/rtc/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:rtcRoom,username:me.username})}).catch(()=>{});rtcRoom=null}
@@ -428,9 +441,12 @@ function renderGroupHub(catFilter){
   const list=activeGcat===-1?all:all.filter(g=>(g.cat||0)===activeGcat);
   const pills=[[-1,'All ('+all.length+')'],[0,'🎓 Student'],[1,'🏘️ Society'],[2,'🌍 Public']];
   s.innerHTML=`
-    <div class="ghub-top">
-      <div style="font-size:13px;color:var(--mut)">Join a group or start your own</div>
-      <button class="gbtn" id="togCreateG">${showCreateG?'← Back':'+ New Group'}</button>
+    <div class="ghub-top" style="flex-wrap:wrap;gap:8px">
+      <div style="font-size:13px;color:var(--mut);flex:1;min-width:120px">Join a group or start your own</div>
+      <div style="display:flex;gap:7px;align-items:center">
+        <button class="qr-scan-btn" id="openQrScan">📷 Scan / Upload QR</button>
+        <button class="gbtn" id="togCreateG">${showCreateG?'← Back':'+ New Group'}</button>
+      </div>
     </div>
     <div class="card" id="createGBox" style="display:${showCreateG?'block':'none'};margin-bottom:12px">
       <b>Create a Group</b>
@@ -446,15 +462,23 @@ function renderGroupHub(catFilter){
       return `<div class="gcard"><div class="gico">${icons[g.cat||0]||'💬'}</div><div class="gmeta"><b>${esc(g.name)}</b><p>${esc(g.desc||'Community chat')}</p><small>${cnt} member${cnt===1?'':'s'} · ${g.priv?'Private':'Public'}</small></div><button class="gbtn ${m?'':'sec'}" data-o="${g.id}">${m?'Open →':g.priv?(p?'Pending':'Request'):'Join →'}</button></div>`;
     }).join('')||'<p class="small">No groups in this category yet.</p>'}</div>`;
   $('#togCreateG').onclick=()=>{showCreateG=!showCreateG;renderGroupHub(activeGcat)};
+  if($('#openQrScan'))$('#openQrScan').onclick=openQrScannerModal;
   $$('.gcat-pills button').forEach(b=>b.onclick=()=>renderGroupHub(+b.dataset.cf));
-  if($('#gc'))$('#gc').onclick=()=>{
+  if($('#gc'))$('#gc').onclick=async()=>{
     const n=$('#gn').value.trim();if(n.length<3)return;if(hasAbuse(n)||hasAbuse($('#gd').value)){alert('⚠️ Abusive words are not allowed.');return}
     const g={id:'g'+Date.now(),cat:+($('#gcatNew').value||0),name:n,desc:$('#gd').value.trim(),priv:$('#gp').value==='1',code:Math.random().toString(36).slice(2,10),owner:me.username,members:[me.username],reqs:[],msgs:[],events:[],qs:[]};
-    showCreateG=false;gsave(gload().concat(g));inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview');
+    showCreateG=false;
+    try{const r=await fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(g)});const d=await r.json();if(r.ok&&d.group)Object.assign(g,d.group);}catch(e){}
+    gsave(gload().filter(x=>x.id!==g.id).concat(g));inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview');
   };
-  $$('#sheet [data-o]').forEach(b=>b.onclick=()=>{
+  $$('#sheet [data-o]').forEach(b=>b.onclick=async()=>{
     const g=gget(b.dataset.o);if(!g)return;
     if((g.members||[]).includes(me.username)){gtab='overview';return groupView(g.id,'overview')}
+    try{
+      const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:g.id,username:me.username,from_scanner:true})});
+      const d=await r.json();
+      if(r.ok&&d.group){gupd(g.id,x=>Object.assign(x,d.group));gtab='overview';return groupView(g.id,'overview');}
+    }catch(e){}
     if(g.priv){if(!(g.reqs||[]).includes(me.username))gupd(g.id,x=>x.reqs.push(me.username));renderGroupHub(activeGcat)}
     else{gupd(g.id,x=>x.members.push(me.username));gtab='overview';groupView(g.id,'overview')}
   });
@@ -505,7 +529,7 @@ function groupView(id,tab){
  } else if(lockedT.includes(gtab)&&!unlocked){
   b=`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:30px;margin-bottom:8px">🔒</div><b>Locked for now</b><p class="small" style="margin-top:6px">Unlocks after the first member joins through your QR or link.</p><button class="pill" id="goOv" style="height:44px;margin-top:10px">← Back to Overview</button></div>`;
  } else if(gtab==='chat'){
-  b=`<div class="msgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
+  b=`<div class="msgs" id="gmsgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
  } else if(gtab==='voice'||gtab==='video'){
   const vd=gtab==='video';
   b=`<div class="card" style="text-align:center">
@@ -546,7 +570,7 @@ function groupView(id,tab){
  if($('#goOv'))$('#goOv').onclick=()=>groupView(id,'overview');
  if($('#topInv'))$('#topInv').onclick=()=>{gSharedMap[id]=1;try{navigator.clipboard.writeText(link)}catch(e){}$('#topInv').textContent='Copied ✓';groupView(id,'overview')};
  if($('#topQr'))$('#topQr').onclick=()=>{gtab='overview';groupView(id,'overview');setTimeout(()=>$('#invCard')&&$('#invCard').scrollIntoView({behavior:'smooth'}),80)};
- if($('#topLv'))$('#topLv').onclick=()=>{gupd(id,x=>{x.members=(x.members||[]).filter(u=>u!==me.username)});view('groups')};
+ if($('#topLv'))$('#topLv').onclick=async()=>{try{await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'leave',target:me.username})})}catch(e){}gupd(id,x=>{x.members=(x.members||[]).filter(u=>u!==me.username)});view('groups')};
  if($('#topJoin'))$('#topJoin').onclick=async()=>{
   try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,from_scanner:true})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}}catch(e){}
  };
@@ -562,26 +586,58 @@ function groupView(id,tab){
  };
  $$('.fcard').forEach(el=>el.onclick=()=>{const fg=el.dataset.fg;if(!unlocked){alert('🔒 Locked: unlocks after the first member joins via QR or link');return}groupView(id,fg)});
  $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
- const gi=$('#gi');if(gi){drawAttBar('#gattbar');const gm=$('#gattmenu');if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};$$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});const f=()=>{const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat')};$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
+ const gi=$('#gi');if(gi){drawAttBar('#gattbar');const gm=$('#gattmenu');if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};$$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});const renderMsgsHtml=ms=>(ms||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
+  const f=async()=>{
+   const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;
+   if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}
+   pendingAtts=[];gi.value='';drawAttBar('#gattbar');
+   try{
+    const r=await fetch('/api/groups/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,text:t||(atts.length?'Shared attachment':''),attachments:atts})});
+    const d=await r.json();
+    if(!r.ok){alert(d.detail||'Blocked');return}
+    if(d.group){gupd(id,x=>Object.assign(x,d.group));if($('#gmsgs')){$('#gmsgs').innerHTML=renderMsgsHtml(d.group.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}return}
+   }catch(e){}
+   gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat');
+  };$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
  if($('#cs')){
   const vd=gtab==='video';let facing='user';
   const sendSig=(to,type,payload)=>fetch('/api/rtc/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,from:me.username,to,type,payload})}).catch(()=>{});
+  const iceQ={};
   const makePeer=(peer,initiator)=>{
    if(rtcPeers[peer])return rtcPeers[peer];
-   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun1.l.google.com:19302'}]});
-   rtcPeers[peer]=pc;
+   const pc=new RTCPeerConnection({
+    iceCandidatePoolSize:4,
+    iceServers:[
+     {urls:'stun:stun.l.google.com:19302'},
+     {urls:'stun:stun1.l.google.com:19302'},
+     {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+     {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'}
+    ]
+   });
+   rtcPeers[peer]=pc;iceQ[peer]=[];
    if(stream)stream.getTracks().forEach(t=>pc.addTrack(t,stream));
    pc.onicecandidate=e=>{if(e.candidate)sendSig(peer,'ice',e.candidate)};
+   pc.oniceconnectionstatechange=()=>{
+    if(!$('#callBadge'))return;
+    const st=pc.iceConnectionState;
+    if(st==='connected'||st==='completed')$('#callBadge').textContent='🟢 Connected with @'+peer;
+    else if(st==='checking')$('#callBadge').textContent='🟡 Connecting with @'+peer+'…';
+    else if(st==='failed')$('#callBadge').textContent='🔴 Network blocked (strict NAT) — tap End & retry';
+   };
    pc.ontrack=e=>{
     const ms=e.streams[0];
-    if(vd&&$('#rv'))$('#rv').srcObject=ms;
-    if(!vd&&$('#ra'))$('#ra').srcObject=ms;
+    if(vd&&$('#rv')){$('#rv').srcObject=ms;$('#rv').play().catch(()=>{})}
+    if(!vd&&$('#ra')){$('#ra').srcObject=ms;$('#ra').play().catch(()=>{})}
     if($('#callBadge'))$('#callBadge').textContent='🟢 Connected with @'+peer;
    };
    if(initiator){
     pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>sendSig(peer,'offer',pc.localDescription)).catch(()=>{});
    }
    return pc;
+  };
+  const flushIce=async(peer,pc)=>{
+   for(const c of (iceQ[peer]||[])){try{await pc.addIceCandidate(new RTCIceCandidate(c))}catch(e){}}
+   iceQ[peer]=[];
   };
   $('#cs').onclick=async()=>{
    try{
@@ -603,13 +659,18 @@ function groupView(id,tab){
        const from=sig.from;
        if(sig.type==='offer'){
         const pc=makePeer(from,false);
+        if(pc.signalingState!=='stable'&&me.username<from)continue;
         await pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+        await flushIce(from,pc);
         const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
         sendSig(from,'answer',pc.localDescription);
        }else if(sig.type==='answer'&&rtcPeers[from]){
         await rtcPeers[from].setRemoteDescription(new RTCSessionDescription(sig.payload));
-       }else if(sig.type==='ice'&&rtcPeers[from]){
-        await rtcPeers[from].addIceCandidate(new RTCIceCandidate(sig.payload)).catch(()=>{});
+        await flushIce(from,rtcPeers[from]);
+       }else if(sig.type==='ice'){
+        const pc=rtcPeers[from];
+        if(pc&&pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(sig.payload)).catch(()=>{});
+        else{(iceQ[from]=iceQ[from]||[]).push(sig.payload)}
        }
       }
      }catch(e){}
@@ -623,11 +684,26 @@ function groupView(id,tab){
   if($('#cflip'))$('#cflip').onclick=async()=>{if(!stream)return;facing=facing==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing}});const nt=ns.getVideoTracks()[0];const ot=stream.getVideoTracks()[0];if(ot){stream.removeTrack(ot);ot.stop()}stream.addTrack(nt);if($('#lv'))$('#lv').srcObject=stream;Object.values(rtcPeers).forEach(pc=>{const s=pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(s)s.replaceTrack(nt)})}catch(e){}};
   $('#cend').onclick=()=>{stopMedia();groupView(id,gtab)};
  }
- if($('#sp'))$('#sp').onclick=()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));inbox({t:'post',v:t,a:'@'+me.username});groupView(id,'study')};
- if($('#ea'))$('#ea').onclick=()=>{const t=$('#et').value.trim();if(!t)return;gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
- $$('[data-ok]').forEach(x=>x.onclick=()=>{const u=x.dataset.ok;gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
- $$('[data-no]').forEach(x=>x.onclick=()=>{gupd(id,g=>{g.reqs=(g.reqs||[]).filter(u=>u!==x.dataset.no)});groupView(id)});
- $$('[data-rm]').forEach(x=>x.onclick=()=>{gupd(id,g=>{g.members=(g.members||[]).filter(u=>u!==x.dataset.rm)});groupView(id,'members')});
+ if(gtab==='chat'||gtab==='overview'){
+  gChatTimer=setInterval(async()=>{
+   try{
+    const r=await fetch('/api/groups/'+encodeURIComponent(id));if(!r.ok)return;const d=await r.json();if(!d.group)return;
+    const prev=gget(id);const pm=(prev&&prev.msgs||[]).length,nm=(d.group.msgs||[]).length;
+    gupd(id,x=>Object.assign(x,d.group));
+    if(gtab==='chat'&&$('#gmsgs')&&nm!==pm){
+     $('#gmsgs').innerHTML=(d.group.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
+     $('#gmsgs').scrollTop=$('#gmsgs').scrollHeight;
+    }else if(gtab==='overview'&&prev&&(prev.members||[]).length!==(d.group.members||[]).length){
+     groupView(id,'overview');
+    }
+   }catch(e){}
+  },2000);
+ }
+ if($('#sp'))$('#sp').onclick=async()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}try{const r=await fetch('/api/groups/study',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,kind:$('#sk').value,text:t})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'study')}}catch(e){}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));groupView(id,'study')};
+ if($('#ea'))$('#ea').onclick=async()=>{const t=$('#et').value.trim();if(!t)return;try{const r=await fetch('/api/groups/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,title:t,date:$('#ed').value||'No date'})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'events')}}catch(e){}gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
+ $$('[data-ok]').forEach(x=>x.onclick=async()=>{const u=x.dataset.ok;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'approve',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
+ $$('[data-no]').forEach(x=>x.onclick=async()=>{const u=x.dataset.no;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'reject',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u)});groupView(id)});
+ $$('[data-rm]').forEach(x=>x.onclick=async()=>{const u=x.dataset.rm;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'remove',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id,'members')}}catch(e){}gupd(id,g=>{g.members=(g.members||[]).filter(r=>r!==u)});groupView(id,'members')});
 }
 $('#menu').onclick=()=>$('#drawer').classList.add('on');
 $('#dshade').onclick=()=>$('#drawer').classList.remove('on');
@@ -764,6 +840,96 @@ function openPlansModal(){
  m.innerHTML=`<div class="tuthead"><button class="chip" id="plBk" style="padding:7px 12px;font-size:13px">← Back</button><b class="serif" style="font-size:18px">Plans &amp; Upgrade</b></div><div style="max-width:560px;width:100%;margin:0 auto;padding:16px">${plans.map(p=>`<div class="card"><div class="row" style="padding:0;border:0"><div><b style="font-size:17px">${esc(p.n)}</b><div class="small" style="text-align:left;margin-top:3px">${esc(p.desc||'SOLVYAONE Plan')}</div></div><b style="font-size:18px;color:var(--acc)">${p.p?('₹'+p.p+'/mo'):'Free'}</b></div>${p.payLink&&money.payments?`<a href="${esc(p.payLink)}" target="_blank" class="pill" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:42px;margin-top:10px;font-size:14px">Pay with Razorpay ↗</a>`:''}</div>`).join('')}${money.ads?'<p class="small" style="margin-top:8px">Ad-supported free tier active.</p>':''}</div>`;
  m.classList.add('on');$('#plBk').onclick=()=>m.classList.remove('on');
 }
+
+
+async function joinByQrText(raw){
+ const txt=String(raw||'').trim();if(!txt)return false;
+ const m=txt.match(/\/group\/([A-Za-z0-9_-]+)/i);
+ const code=m?m[1]:txt.replace(/[^A-Za-z0-9_-]/g,'');
+ if(!code||code.length<3){alert('Invalid QR or group code');return false}
+ try{
+  const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,username:me.username,from_scanner:true})});
+  const d=await r.json();
+  if(!r.ok){alert(d.detail||'Invalid or expired group link');return false}
+  if(d.group){
+   gupd(d.group.id,x=>Object.assign(x,d.group));
+   if(!gget(d.group.id))gsave(gload().concat(d.group));
+   stopMedia();const qm=$('#qrMod');if(qm)qm.classList.remove('on');
+   gtab='overview';groupView(d.group.id,'overview');return true;
+  }
+ }catch(e){alert('Network error joining group');}
+ return false;
+}
+function openQrScannerModal(){
+ let m=$('#qrMod');if(!m){m=document.createElement('div');m.id='qrMod';m.className='tutmod';document.body.appendChild(m)}
+ m.innerHTML=`<div class="tuthead"><button class="chip" id="qrBk" style="padding:7px 12px;font-size:13px">← Back</button><b class="serif" style="font-size:18px">Scan or Upload QR</b></div>
+ <div style="max-width:520px;width:100%;margin:0 auto;padding:16px">
+  <div class="card" style="text-align:center">
+   <div class="qr-box"><video id="qrVid" autoplay muted playsinline></video><div class="qr-laser"></div><div class="qr-corners"></div></div>
+   <div class="small" id="qrSt" style="margin:8px 0 12px">Tap Camera Scan or upload a QR screenshot</div>
+   <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+    <button class="pill" id="qrCamBtn" style="height:44px;padding:0 16px;font-size:13.5px">📷 Start Camera Scan</button>
+    <button class="chip" id="qrUpBtn" style="padding:10px 14px">🖼️ Upload QR Image</button>
+   </div>
+   <input type="file" id="qrFileInp" accept="image/*" hidden>
+  </div>
+  <div class="card">
+   <b>Or paste Invite Link / Code</b>
+   <div style="display:flex;gap:8px;margin-top:8px">
+    <input class="ta" id="qrCodeInp" placeholder="https://solvyaone.online/group/..." style="margin:0;flex:1">
+    <button class="pill" id="qrGoBtn" style="height:44px;padding:0 16px;font-size:13.5px;width:auto">Join</button>
+   </div>
+  </div>
+ </div>`;
+ m.classList.add('on');
+ $('#qrBk').onclick=()=>{stopMedia();m.classList.remove('on')};
+ $('#qrGoBtn').onclick=()=>joinByQrText($('#qrCodeInp').value);
+ $('#qrUpBtn').onclick=()=>$('#qrFileInp').click();
+ $('#qrFileInp').onchange=()=>{
+  const f=$('#qrFileInp').files[0];if(!f)return;
+  const img=new Image();
+  img.onload=()=>{
+   const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+   const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+   const idata=ctx.getImageData(0,0,c.width,c.height);
+   const res=window.jsQR?jsQR(idata.data,idata.width,idata.height):null;
+   if(res&&res.data){$('#qrSt').textContent='✅ QR detected! Joining…';joinByQrText(res.data)}
+   else{$('#qrSt').textContent='❌ QR not found in image. Try a clearer crop.'}
+  };
+  img.src=URL.createObjectURL(f);$('#qrFileInp').value='';
+ };
+ $('#qrCamBtn').onclick=async()=>{
+  try{
+   qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+   const v=$('#qrVid');v.srcObject=qrStream;await v.play();
+   $('#qrSt').textContent='🔍 Point camera at group QR code…';
+   const c=document.createElement('canvas');const bd=window.BarcodeDetector?new BarcodeDetector({formats:['qr_code']}):null;
+   qrScanTimer=setInterval(async()=>{
+    if(!v.videoWidth)return;
+    if(bd){try{const bs=await bd.detect(v);if(bs.length){clearInterval(qrScanTimer);joinByQrText(bs[0].rawValue);return}}catch(e){}}
+    if(window.jsQR){
+     c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext('2d');ctx.drawImage(v,0,0);
+     const d=ctx.getImageData(0,0,c.width,c.height);const r=jsQR(d.data,d.width,d.height);
+     if(r&&r.data){clearInterval(qrScanTimer);joinByQrText(r.data)}
+    }
+   },350);
+  }catch(e){$('#qrSt').textContent='Allow Camera permission to scan QR, or use Upload QR Image.'}
+ };
+}
+(function checkGroupLinkOnLoad(){
+ const m=location.pathname.match(/^\/group\/([A-Za-z0-9_-]+)/i);
+ if(m)sessionStorage.setItem('sv_pending_g',m[1]);
+ const tryPending=()=>{
+  const code=sessionStorage.getItem('sv_pending_g');
+  if(code&&me&&me.username){
+   sessionStorage.removeItem('sv_pending_g');
+   try{history.replaceState(null,'','/')}catch(e){}
+   joinByQrText(code);
+  }
+ };
+ setTimeout(tryPending,500);
+ setInterval(tryPending,1200);
+})();
 
 route();
 })();
