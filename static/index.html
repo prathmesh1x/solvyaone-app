@@ -9,7 +9,7 @@
   gtag('config', 'G-REF8Q5HCKQ');
   if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 </script><meta charset="utf-8"><title>SOLVYAONE</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Inter:wght@400;500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FAF9F7;--bg2:#F0EFEB;--card:#fff;--ink:#141413;--mut:#6b6a66;--line:#e3e1db;--acc:#D97757;--ok:#1f9d55;--bad:#d23c3c;--btn:#141413;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -164,6 +164,12 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 .qr-laser{position:absolute;left:14px;right:14px;height:2.5px;background:linear-gradient(90deg,transparent,#ff6b4a,transparent);box-shadow:0 0 12px #ff6b4a;animation:qrLaser 2s ease-in-out infinite}
 @keyframes qrLaser{0%,100%{top:18px}50%{top:216px}}
 .qr-corners{position:absolute;inset:12px;border:2px dashed rgba(255,255,255,.35);border-radius:14px;pointer-events:none}
+
+
+html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
+.screen,.sheet,.card{max-width:100%;box-sizing:border-box}
+.card.row{gap:10px}
+.card.row>b,.card.row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 </style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head><body>
@@ -338,8 +344,8 @@ function view(v){if(newView(v))return;
   $('#go').onclick=send;$('#q').onkeydown=e=>{if(e.key==='Enter')send()}}
  else if(v==='groups'){s.innerHTML=['Student Groups','Society Groups','Public Communities'].map(t=>`<div class="card"><b>${t}</b><p class="small" style="text-align:left;margin:6px 0 0">Chat, calls, invite links and QR codes arrive in the next phase.</p></div>`).join('')}
  else if(v==='connect'){let others=dbLoad().filter(u=>u.username&&u.id!==me.id);s.innerHTML=`<h2 class="serif">Find people</h2><div class="composer" style="margin:0 0 14px"><input id="sq" placeholder="Search @username"></div><div id="sr"></div>`;
-  const draw=()=>{const q=$('#sq').value.replace(/^@/,'').toLowerCase();const r=others.filter(u=>u.username_lower.includes(q));$('#sr').innerHTML=r.length?r.map(u=>`<div class="card row"><b>@${u.username}</b><span class="small">solvyaone.online/@${u.username}</span></div>`).join(''):'<p class="small">No users found yet.</p>'};
-  fetch('/api/users/search').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.users){others=d.users.filter(u=>u.username_lower!==me.username_lower);draw()}}).catch(()=>{});
+  const draw=()=>{const q=$('#sq').value.replace(/^@/,'').trim().toLowerCase();if(!q){$('#sr').innerHTML='<p class="small">Type a @username above to search.</p>';return}const r=others.filter(u=>u.username_lower.includes(q));$('#sr').innerHTML=r.length?r.map(u=>`<div class="card row"><b style="flex:1">@${esc(u.username)}</b><span class="small" style="max-width:52%">solvyaone.online/@${esc(u.username)}</span></div>`).join(''):'<p class="small">No matching @username found.</p>'};
+  fetch('/api/users/search').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.users){others=d.users.filter(u=>u.username_lower!==me.username_lower);if($('#sq')&&$('#sq').value.trim())draw()}}).catch(()=>{});
   $('#sq').oninput=draw;draw()}
  else if(v==='ai'){s.innerHTML='<div class="card"><b>Solvya AI</b><p class="small" style="text-align:left;margin:6px 0 0">Connects to the AI API through your server in the next phase.</p></div>'}
  else if(v==='settings'){s.innerHTML=`<div class="card row"><span>${me.email}</span><span class="badge">Free</span></div>
