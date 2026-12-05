@@ -969,7 +969,7 @@ route();
         const ti=document.getElementById("tutIcon");
         if(ti && d.tutorial.enabled===false) ti.hidden=true;
       }
-      if(Array.isArray(d.groups) && d.groups.length){
+      if(Array.isArray(d.groups)){
         localStorage.setItem("sv_groups", JSON.stringify(d.groups));
       }
     }catch(e){}
