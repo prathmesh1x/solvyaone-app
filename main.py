@@ -32,6 +32,42 @@ ADMIN_EMAIL = (os.getenv("SOLVYA_ADMIN_EMAIL") or "prathmeshchindhe2008@gmail.co
 ADMIN_PASS = (os.getenv("SOLVYA_ADMIN_PASS") or "solvya@123").strip()
 ADMIN_SECRET = (os.getenv("SOLVYA_ADMIN_SECRET") or SUPABASE_SERVICE_ROLE_KEY or "solvyaone_secret_2026").encode()
 
+
+import re as _re
+_ABUSE_WORDS = {
+    "fuck", "fucking", "fucker", "motherfucker", "mf", "bitch", "bastard", "asshole",
+    "dick", "cock", "pussy", "whore", "slut", "cunt", "nigga", "nigger", "rape",
+    "madarchod", "maderchod", "bhenchod", "behenchod", "bhosdike", "bhosdi", "bsdk",
+    "chutiya", "chutiye", "chut", "choot", "gandu", "gaandu", "gaand", "gand",
+    "harami", "haramkhor", "kamina", "kamine", "randi", "raand", "lauda", "loda",
+    "lund", "suar", "kutta", "kutte", "kutti", "ullu", "mc", "bc",
+}
+
+def _has_abuse(text: str) -> bool:
+    if not text:
+        return False
+    low = text.lower()
+    tokens = set(_re.findall(r"[a-z0-9]+", low))
+    if tokens & _ABUSE_WORDS:
+        return True
+    # Also catch obfuscated words like f.u.c.k or b*s*d*k
+    compact = _re.sub(r"[^a-z]", "", low)
+    for w in ("madarchod", "bhenchod", "behenchod", "bhosdike", "chutiya", "motherfucker", "asshole", "randi", "haramkhor"):
+        if w in compact:
+            return True
+    return False
+
+async def _log_abuse(who: str, where: str, snippet: str):
+    st = await _load_state()
+    now_ms = int(time.time() * 1000)
+    reps = list(st.get("reports") or [])
+    reps.insert(0, {"t": f"🚫 Abuse blocked (@{who or 'user'} in {where}): {snippet[:60]}", "s": 0})
+    st["reports"] = reps[:50]
+    log = list(st.get("log") or [])
+    log.insert(0, {"m": f"🚫 Abuse blocked from @{who or 'user'} ({where})", "t": now_ms})
+    st["log"] = log[:40]
+    await _save_state(st)
+
 RESERVED_USERNAMES = {"admin", "solvyaone", "solvya", "support", "root", "official", "help"}
 TEMP_EMAIL_DOMAINS = {
     "mailinator.com", "tempmail.com", "10minutemail.com", "guerrillamail.com",
@@ -53,9 +89,11 @@ _MEM_USERS: Dict[str, Dict[str, Any]] = {}
 _MEM_STATE: Dict[str, Any] = {
     "users": [],
     "groups": [
-        {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "engclub", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-        {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "startup", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-        {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "designai", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "ENG2026A", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g4", "cat": 0, "name": "Medical & NEET Prep", "desc": "MBBS, Anatomy, NEET biology & notes", "priv": False, "code": "MED2026B", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "STR2026C", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "AIH2026D", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        {"id": "g8", "cat": 2, "name": "Daily Digital Help", "desc": "UPI, Aadhaar, IRCTC & safety tips", "priv": False, "code": "HLP2026E", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
     ],
     "posts": [],
     "reports": [],
@@ -117,6 +155,10 @@ async def _load_state() -> Dict[str, Any]:
                     data = r.json()[0].get("data") or {}
                     merged = dict(_MEM_STATE)
                     merged.update(data)
+                    if isinstance(data.get("groups"), list) and len(data["groups"]) <= 3 and not data.get("groups_v2"):
+                        existing_ids = {x.get("id") for x in data["groups"]}
+                        merged["groups"] = list(data["groups"]) + [g for g in _MEM_STATE["groups"] if g["id"] not in existing_ids]
+                        merged["groups_v2"] = True
                     _MEM_STATE = merged
         except Exception:
             pass
@@ -217,6 +259,10 @@ async def _list_users(st: Dict[str, Any]) -> List[Dict[str, Any]]:
 async def serve_home():
     return FileResponse(str(STATIC_DIR / "index.html"))
 
+
+@app.get("/group/{code}")
+async def serve_group_link(code: str):
+    return FileResponse(str(STATIC_DIR / "index.html"))
 
 @app.get("/admin")
 async def serve_admin():
@@ -396,8 +442,24 @@ async def create_or_update_group(request: Request):
     body = await request.json()
     st = await _load_state()
     groups = list(st.get("groups") or [])
+    del_id = body.get("delete_id")
+    if del_id:
+        groups = [x for x in groups if x.get("id") != del_id]
+        st["groups"] = groups
+        await _save_state(st)
+        return {"groups": groups}
     g = body.get("group")
     if g and isinstance(g, dict) and g.get("id"):
+        if _has_abuse(g.get("name", "")) or _has_abuse(g.get("desc", "")):
+            raise HTTPException(400, "⚠️ Abusive words are not allowed in group name or description.")
+        for m in (g.get("msgs") or [])[-3:]:
+            if _has_abuse(m.get("t", "")):
+                await _log_abuse(m.get("u", "user"), g.get("name", "Group"), m.get("t", ""))
+                raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly blocked in group chats.")
+        for q in (g.get("qs") or [])[:3]:
+            if _has_abuse(q.get("t", "")):
+                await _log_abuse(q.get("u", "user"), g.get("name", "Study Room"), q.get("t", ""))
+                raise HTTPException(400, "⚠️ Abusive language is strictly blocked.")
         idx = next((i for i, x in enumerate(groups) if x.get("id") == g["id"]), None)
         if idx is not None:
             groups[idx] = g
@@ -409,6 +471,60 @@ async def create_or_update_group(request: Request):
         st["groups"] = groups
         await _save_state(st)
     return {"groups": groups}
+
+
+@app.post("/api/groups/join")
+async def join_group_by_code(request: Request):
+    body = await request.json()
+    code = (body.get("code") or "").strip()
+    gid = (body.get("group_id") or "").strip()
+    un = (body.get("username") or "").strip().lower().lstrip("@")
+    if not un or len(un) < 3:
+        raise HTTPException(400, "Valid @username required.")
+    st = await _load_state()
+    if un in (st.get("banned_users") or []):
+        raise HTTPException(403, "This account is suspended by SOLVYAONE admin.")
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if (code and x.get("code") == code) or (gid and x.get("id") == gid)), None)
+    if not g:
+        raise HTTPException(404, "Invite link is invalid or expired.")
+    members = list(g.get("members") or [])
+    if un in members:
+        return {"status": "joined", "group": g}
+    if g.get("priv") and body.get("from_scanner", True):
+        reqs = list(g.get("reqs") or [])
+        if un not in reqs:
+            reqs.append(un)
+        g["reqs"] = reqs
+        st["groups"] = groups
+        await _save_state(st)
+        return {"status": "pending_approval", "group": g}
+    members.append(un)
+    g["members"] = members
+    msgs = list(g.get("msgs") or [])
+    msgs.append({"u": "system", "t": f"@{un} joined via QR 👋", "ts": int(time.time() * 1000)})
+    g["msgs"] = msgs[-100:]
+    st["groups"] = groups
+    await _save_state(st)
+    return {"status": "joined", "group": g}
+
+
+@app.post("/api/groups/regen")
+async def regen_group_invite(request: Request):
+    body = await request.json()
+    gid = (body.get("group_id") or "").strip()
+    un = (body.get("username") or "").strip().lower().lstrip("@")
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if x.get("id") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found.")
+    if g.get("owner") != un and un != "admin":
+        raise HTTPException(403, "Only group admin can regenerate invite link.")
+    g["code"] = secrets.token_hex(4).upper()
+    st["groups"] = groups
+    await _save_state(st)
+    return {"code": g["code"], "group": g}
 
 
 # --- Real Multi-Model AI Chat ---
@@ -522,6 +638,9 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
 
 @app.post("/api/chat")
 async def chat_api(req: ChatReq):
+    if _has_abuse(req.question):
+        await _log_abuse("chat_user", "Solvya AI", req.question)
+        raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.")
     st = await _load_state()
     temp_pct = int((st.get("ai") or {}).get("temp") or 50)
     ans = await _call_ai(req.question, req.history, temp_pct)
