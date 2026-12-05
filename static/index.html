@@ -398,13 +398,21 @@ function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=nul
  ['#fCam','#fImg','#fDoc'].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>{drawAttBar('#attbar',sync);sync()});el.value=''}});
  const send=async()=>{const t=q.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];chat.push({r:'u',t:t||'Analyze attached file',atts},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
  $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()};sync()}
-function stopMedia(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+let rtcTimer=null,rtcPeers={},rtcRoom=null;
+function stopMedia(){
+ if(rtcTimer){clearInterval(rtcTimer);rtcTimer=null}
+ Object.values(rtcPeers).forEach(pc=>{try{pc.close()}catch(e){}});rtcPeers={};
+ if(rtcRoom&&me){fetch('/api/rtc/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:rtcRoom,username:me.username})}).catch(()=>{});rtcRoom=null}
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+}
 function newView(v){
  stopMedia();$('#app').classList.toggle('home',v==='home'||v==='chat');
  const s=$('#sheet'),t=$('#vtitle');
  if(v==='home'){chat=[];curView=v;t.textContent='';
   s.innerHTML=`<div class="center"><svg class="spin" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><div class="brand serif" aria-label="SOLVYAONE">${[...'SOLVYAONE'].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${c}</span>`).join('')}</div><h1 class="serif" style="font-size:25px">${greet()}, how are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div id="annbox" style="width:100%;display:flex;flex-direction:column;gap:8px"></div></div>${composer('Type or hold to talk')}<p class="small" style="font-size:12px;margin:10px 0 0">Founder &amp; Developed by Prathmesh Chindhe</p>`;
-  bindComposer();drawAnn();return true}
+  applyLiveToDom();bindComposer();drawAnn();
+  const pb=$('.plan');if(pb)pb.onclick=openPlansModal;
+  return true}
  if(v==='chat'){curView=v;t.textContent=chat[0].t.slice(0,24);
   const ac=`<button data-a="copy" aria-label="Copy">${I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>')}</button><button data-a="up" aria-label="Good">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="dn" aria-label="Bad" style="transform:rotate(180deg)">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="re" aria-label="Retry">${I('<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>')}</button>`;
   s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
@@ -499,7 +507,25 @@ function groupView(id,tab){
  } else if(gtab==='chat'){
   b=`<div class="msgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
  } else if(gtab==='voice'||gtab==='video'){
-  const vd=gtab==='video';b=`<video id="lv" autoplay muted playsinline ${vd?'':'hidden'}></video><div class="row" style="margin-top:12px;gap:8px"><button class="pill" id="cs" style="height:48px">Start ${vd?'video':'voice'} test</button><button class="pill" id="cm" style="height:48px;background:var(--bg2);color:var(--ink)" hidden>Mute</button></div><p class="small" id="cn" style="margin-top:12px">Tests your own ${vd?'camera and mic':'mic'}.</p>`;
+  const vd=gtab==='video';
+  b=`<div class="card" style="text-align:center">
+   <div id="callBadge" class="small" style="margin-bottom:10px;font-weight:600;color:var(--acc)">Ready for group ${vd?'video':'voice'} call</div>
+   <div style="position:relative;display:${vd?'block':'none'};margin-bottom:10px">
+    <video id="rv" autoplay playsinline style="width:100%;max-height:280px;border-radius:16px;background:#141413;object-fit:cover"></video>
+    <video id="lv" autoplay muted playsinline style="width:96px;height:128px;border-radius:12px;position:absolute;right:10px;bottom:10px;border:2px solid #fff;background:#222;object-fit:cover"></video>
+   </div>
+   <audio id="ra" autoplay ${vd?'hidden':''}></audio>
+   <div id="vAv" style="display:${vd?'none':'flex'};justify-content:center;gap:14px;padding:18px 0">
+    <div style="width:68px;height:68px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 26px Newsreader,Georgia,serif">${esc((me.username||'U')[0].toUpperCase())}</div>
+   </div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px">
+    <button class="pill" id="cs" style="height:46px;padding:0 18px">📞 Start ${vd?'Video':'Voice'} Call</button>
+    <button class="chip" id="cm" hidden>🎙 Mute</button>
+    ${vd?'<button class="chip" id="ccam" hidden>📷 Cam Off</button><button class="chip" id="cflip" hidden>🔄 Flip</button>':''}
+    <button class="chip" id="cend" style="background:#c43b3b;color:#fff;border-color:#c43b3b" hidden>End Call</button>
+   </div>
+   <p class="small" id="cn" style="margin-top:10px">Other members of <b>${esc(g.name)}</b> opening this tab will connect live.</p>
+  </div>`;
  } else if(gtab==='study'){
   b=`<div class="card"><select class="ta" id="sk"><option>Question</option><option>Problem</option><option>Solution</option></select><textarea class="ta" id="st" rows="2" placeholder="Write here"></textarea><button class="pill" id="sp" style="height:48px">Post</button></div>${(g.qs||[]).map(q=>`<div class="gm" style="margin-bottom:10px"><b>${esc(q.k)} · @${esc(q.u)}</b><div>${esc(q.t)}</div></div>`).join('')}`;
  } else if(gtab==='ai'){
@@ -537,8 +563,66 @@ function groupView(id,tab){
  $$('.fcard').forEach(el=>el.onclick=()=>{const fg=el.dataset.fg;if(!unlocked){alert('🔒 Locked: unlocks after the first member joins via QR or link');return}groupView(id,fg)});
  $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
  const gi=$('#gi');if(gi){drawAttBar('#gattbar');const gm=$('#gattmenu');if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};$$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});const f=()=>{const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat')};$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
- if($('#cs')){const vd=gtab==='video';$('#cs').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:vd});$('#lv').srcObject=stream;$('#cm').hidden=false;$('#cn').textContent='Working on your device.'}catch(e){$('#cn').textContent='Allow microphone'+(vd?' and camera':'')+' permission, then try again.'}};
-  $('#cm').onclick=()=>{if(!stream)return;const a=stream.getAudioTracks()[0];a.enabled=!a.enabled;$('#cm').textContent=a.enabled?'Mute':'Unmute'}}
+ if($('#cs')){
+  const vd=gtab==='video';let facing='user';
+  const sendSig=(to,type,payload)=>fetch('/api/rtc/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,from:me.username,to,type,payload})}).catch(()=>{});
+  const makePeer=(peer,initiator)=>{
+   if(rtcPeers[peer])return rtcPeers[peer];
+   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun1.l.google.com:19302'}]});
+   rtcPeers[peer]=pc;
+   if(stream)stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+   pc.onicecandidate=e=>{if(e.candidate)sendSig(peer,'ice',e.candidate)};
+   pc.ontrack=e=>{
+    const ms=e.streams[0];
+    if(vd&&$('#rv'))$('#rv').srcObject=ms;
+    if(!vd&&$('#ra'))$('#ra').srcObject=ms;
+    if($('#callBadge'))$('#callBadge').textContent='🟢 Connected with @'+peer;
+   };
+   if(initiator){
+    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>sendSig(peer,'offer',pc.localDescription)).catch(()=>{});
+   }
+   return pc;
+  };
+  $('#cs').onclick=async()=>{
+   try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#cn').textContent='Camera/Mic requires HTTPS.';return}
+    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:vd?{facingMode:facing}:false});
+    if(vd&&$('#lv'))$('#lv').srcObject=stream;
+    $('#cs').hidden=true;$('#cm').hidden=false;$('#cend').hidden=false;
+    if($('#ccam'))$('#ccam').hidden=false;if($('#cflip'))$('#cflip').hidden=false;
+    if($('#callBadge'))$('#callBadge').textContent='🟡 Connecting to room…';
+    $('#cn').textContent='Mic'+(vd?' & Camera':'')+' active. Waiting for group members…';
+    rtcRoom=id;
+    const jr=await fetch('/api/rtc/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,mode:gtab})}).then(r=>r.json()).catch(()=>({peers:[]}));
+    (jr.peers||[]).forEach(p=>makePeer(p,true));
+    rtcTimer=setInterval(async()=>{
+     try{
+      const pr=await fetch('/api/rtc/poll?group_id='+encodeURIComponent(id)+'&username='+encodeURIComponent(me.username)).then(r=>r.json());
+      if((pr.peers||[]).length&&$('#callBadge')&&!$('#callBadge').textContent.includes('Connected'))$('#callBadge').textContent='🟢 In room with '+pr.peers.map(p=>'@'+p).join(', ');
+      for(const sig of (pr.signals||[])){
+       const from=sig.from;
+       if(sig.type==='offer'){
+        const pc=makePeer(from,false);
+        await pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+        const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+        sendSig(from,'answer',pc.localDescription);
+       }else if(sig.type==='answer'&&rtcPeers[from]){
+        await rtcPeers[from].setRemoteDescription(new RTCSessionDescription(sig.payload));
+       }else if(sig.type==='ice'&&rtcPeers[from]){
+        await rtcPeers[from].addIceCandidate(new RTCIceCandidate(sig.payload)).catch(()=>{});
+       }
+      }
+     }catch(e){}
+    },1500);
+   }catch(e){
+    $('#cn').textContent='Allow Microphone'+(vd?' & Camera':'')+' permission in Chrome or Android Settings → Apps → SOLVYAONE → Permissions.';
+   }
+  };
+  $('#cm').onclick=()=>{if(!stream)return;const a=stream.getAudioTracks()[0];if(!a)return;a.enabled=!a.enabled;$('#cm').textContent=a.enabled?'🎙 Mute':'🔇 Unmute'};
+  if($('#ccam'))$('#ccam').onclick=()=>{if(!stream)return;const v=stream.getVideoTracks()[0];if(!v)return;v.enabled=!v.enabled;$('#ccam').textContent=v.enabled?'📷 Cam Off':'📷 Cam On'};
+  if($('#cflip'))$('#cflip').onclick=async()=>{if(!stream)return;facing=facing==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing}});const nt=ns.getVideoTracks()[0];const ot=stream.getVideoTracks()[0];if(ot){stream.removeTrack(ot);ot.stop()}stream.addTrack(nt);if($('#lv'))$('#lv').srcObject=stream;Object.values(rtcPeers).forEach(pc=>{const s=pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(s)s.replaceTrack(nt)})}catch(e){}};
+  $('#cend').onclick=()=>{stopMedia();groupView(id,gtab)};
+ }
  if($('#sp'))$('#sp').onclick=()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));inbox({t:'post',v:t,a:'@'+me.username});groupView(id,'study')};
  if($('#ea'))$('#ea').onclick=()=>{const t=$('#et').value.trim();if(!t)return;gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
  $$('[data-ok]').forEach(x=>x.onclick=()=>{const u=x.dataset.ok;gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
@@ -665,6 +749,22 @@ if($('#tutBack'))$('#tutBack').onclick=()=>{$('#tutModal').classList.remove('on'
 if($('#tutLangBtn'))$('#tutLangBtn').onclick=e=>{e.stopPropagation();$('#tutLangPop').classList.toggle('on')};
 document.addEventListener('click',()=>{$('#tutLangPop')&&$('#tutLangPop').classList.remove('on')});
 
+
+function applyLiveToDom(){
+ const lv=store.get('sv_live');if(!lv)return;
+ const br=document.querySelector('#sheet .brand');if(br&&lv.brand)br.innerHTML=[...lv.brand].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${esc(c)}</span>`).join('');
+ const h1=document.querySelector('#sheet .center h1');if(h1&&lv.body&&lv.body!=='Communities, groups, instant connect & Solvya AI in one place.')h1.textContent=lv.body;
+ const pb=document.querySelector('.plan');if(pb){if(lv.tag)pb.innerHTML=lv.tag;pb.style.cursor='pointer';pb.onclick=openPlansModal;}
+ const ft=document.querySelectorAll('.small');ft.forEach(el=>{if(el.textContent.includes('Founder')&&lv.footer)el.textContent=lv.footer});
+}
+function openPlansModal(){
+ const plans=store.get('sv_plans')||[{n:'Free',p:0,desc:'Basic AI & Groups'},{n:'Pro',p:9,desc:'Priority AI & Study Tools'}];
+ const money=store.get('sv_money')||{ads:true,payments:false};
+ let m=$('#plansMod');if(!m){m=document.createElement('div');m.id='plansMod';m.className='tutmod';document.body.appendChild(m)}
+ m.innerHTML=`<div class="tuthead"><button class="chip" id="plBk" style="padding:7px 12px;font-size:13px">← Back</button><b class="serif" style="font-size:18px">Plans &amp; Upgrade</b></div><div style="max-width:560px;width:100%;margin:0 auto;padding:16px">${plans.map(p=>`<div class="card"><div class="row" style="padding:0;border:0"><div><b style="font-size:17px">${esc(p.n)}</b><div class="small" style="text-align:left;margin-top:3px">${esc(p.desc||'SOLVYAONE Plan')}</div></div><b style="font-size:18px;color:var(--acc)">${p.p?('₹'+p.p+'/mo'):'Free'}</b></div>${p.payLink&&money.payments?`<a href="${esc(p.payLink)}" target="_blank" class="pill" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:42px;margin-top:10px;font-size:14px">Pay with Razorpay ↗</a>`:''}</div>`).join('')}${money.ads?'<p class="small" style="margin-top:8px">Ad-supported free tier active.</p>':''}</div>`;
+ m.classList.add('on');$('#plBk').onclick=()=>m.classList.remove('on');
+}
+
 route();
 })();
 </script>
@@ -678,13 +778,17 @@ route();
       const d = await r.json();
       if(d.supabaseUrl) sbUrl = d.supabaseUrl;
       if(d.font){
-        const prevF=localStorage.getItem("sv_srv_font");
-        if(prevF && prevF!==d.font){ localStorage.setItem("sv_srv_font",d.font); localStorage.setItem("sv_font",d.font); location.reload(); return; }
         localStorage.setItem("sv_srv_font",d.font);
+        localStorage.setItem("sv_font",d.font);
+        document.body.style.fontFamily="'"+d.font+"',Inter,sans-serif";
       }
+      if(d.plans) localStorage.setItem("sv_plans", JSON.stringify(d.plans));
+      if(d.money) localStorage.setItem("sv_money", JSON.stringify(d.money));
       if(d.live){
         localStorage.setItem("sv_live", JSON.stringify(d.live));
         const lh=document.querySelector("#login h1"); if(lh && d.live.title) lh.innerHTML=d.live.title.replace(/\n/g,"<br>");
+        const br=document.querySelector("#sheet .brand"); if(br && d.live.brand) br.innerHTML=[...d.live.brand].map((c,i)=>'<span style="animation-delay:'+(300+i*80)+'ms">'+c+'</span>').join('');
+        const h1=document.querySelector("#sheet .center h1"); if(h1 && d.live.body && d.live.body!=="Communities, groups, instant connect & Solvya AI in one place.") h1.textContent=d.live.body;
         const pb=document.querySelector(".plan"); if(pb && d.live.tag) pb.innerHTML=d.live.tag;
         const ft=document.querySelectorAll(".small"); ft.forEach(el=>{if(el.textContent.includes("Founder")&&d.live.footer)el.textContent=d.live.footer});
       }

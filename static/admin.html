@@ -235,7 +235,7 @@ function addG(){
   lg('Group created: '+v);save();render();toast('Group added ✓');
 }
 function addA(){const v=an.value.trim();if(!v)return;S.ann.unshift({t:v,on:1});lg('Announcement added');save();render()}
-function publish(){S.log=S.log;const lv=Object.assign({},S.draft,{ann:S.ann.filter(a=>a.on),at:Date.now()});sv(L,lv);lg('Published to main site');save();toast('Published live ✓');render()}
+function publish(){S.log=S.log;const lv=Object.assign({},S.draft,{ann:S.ann.filter(a=>a.on),at:Date.now()});sv(L,lv);lg('Published to main site');save();toast('Published live ✓');render();const ms=document.getElementById('msIf');if(ms)ms.src='/?t='+Date.now();}
 function mkQR(){const n=tn.value.trim();if(!n){toast('Enter member name');return}const perm={};document.querySelectorAll('[data-p]').forEach(s=>perm[s.dataset.p]=s.value);const id=Math.random().toString(36).slice(2,10).toUpperCase();S.team.push({id,n,perm,exp:Date.now()+300000,used:0});lg('QR created for '+n);save();render()}
 function rmT(id){S.team=S.team.filter(m=>m.id!==id);lg('Member removed');save();render()}
 function doLogin(code){const c=(code||document.getElementById('lc').value).trim().toUpperCase();S=Object.assign(S,ld(K,S));const m=S.team.find(x=>x.id===c);if(!m){toast('Invalid code');return}if(m.exp<Date.now()&&!m.used){toast('QR expired');return}m.used=1;lg(m.n+' logged in');save();sess={role:'team',id:c};try{sessionStorage.setItem('sv_sess',JSON.stringify(sess))}catch(e){}out=false;stopCam();mode='admin';view=SEC.find(s=>can(s[0])!=='none'&&s[0]!=='team')?.[0]||'dash';render()}
@@ -312,11 +312,17 @@ window.doLogin = async function(code){
 };
 
 let lastSaveAt = 0;
+let isSaving = false;
 const _origSave = save;
 window.save = function(){
   lastSaveAt = Date.now();
+  cnt = 6;
   _origSave();
-  if(!admTok) return;
+  if(!admTok){
+    if(!out && sess.role!=='none') toast('Session expired — please re-login');
+    return;
+  }
+  isSaving = true;
   const banned = (S.users||[]).filter(u=>u.ban).map(u=>String(u.n).toLowerCase());
   fetch("/api/admin/state", {
     method:"POST",
@@ -326,21 +332,26 @@ window.save = function(){
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
       sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
-  }).then(()=>{lastSaveAt=Date.now();}).catch(()=>{});
+  }).then(r=>{
+    lastSaveAt = Date.now();
+    isSaving = false;
+    if(r.status === 401){ admTok=""; try{sessionStorage.removeItem("sv_adm_tok");}catch(e){} gotoGate(); toast('Session expired — login again'); }
+  }).catch(()=>{ isSaving = false; });
 };
 
 window.syncNow = async function(force){
-  if(!force && Date.now() - lastSaveAt < 5500){ cnt = 3; return; }
+  if(!force && (isSaving || Date.now() - lastSaveAt < 8000)){ cnt = 6; return; }
   if(admTok){
     try{
       const r = await fetch("/api/admin/state", {headers:{"X-Solvya-Admin":admTok}});
       if(r.status === 401){
         admTok = ""; try{ sessionStorage.removeItem("sv_adm_tok"); }catch(e){}
-        logout(); return;
+        gotoGate(); return;
       }
-      if(r.ok){
+      if(r.ok && (force || (!isSaving && Date.now() - lastSaveAt >= 8000))){
         const st = await r.json();
         ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","warnings","log","team","spark"].forEach(k=>{
+          if(k === "groups" && (!Array.isArray(st.groups) || !st.groups.length)) return;
           if(st[k] !== undefined && st[k] !== null) S[k] = st[k];
         });
         if(st.live) sv(L, st.live);
@@ -348,7 +359,7 @@ window.syncNow = async function(force){
       }
     }catch(e){}
   }
-  cnt = 3;
+  cnt = 4;
   if(out && mode !== "site") return;
   const a = document.activeElement;
   if(!force && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && mode === "admin") return;
