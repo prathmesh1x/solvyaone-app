@@ -179,6 +179,36 @@ html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
 .g-msgs-big{min-height:46vh;max-height:58vh;overflow-y:auto;padding-right:2px}
 .typing-bar{font-size:12px;color:var(--acc);font-weight:600;padding:4px 8px;min-height:20px}
 
+
+.dpanel{display:flex;flex-direction:column;height:100%}
+.dsec-h{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--mut);padding:10px 6px 4px;cursor:pointer}
+.dchat{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:10px 10px;border-radius:12px;font:500 14.5px inherit;cursor:pointer;user-select:none;-webkit-user-select:none}
+.dchat:hover,.dchat.hl{background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.dchat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.dviewall{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;color:var(--mut);padding:9px 10px;border-radius:10px;font:500 14px inherit;cursor:pointer}
+.dfoot{display:flex;align-items:center;justify-content:space-between;padding-top:10px;margin-top:8px}
+.dnew{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.cpop{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 14px 36px rgba(0,0,0,.22);z-index:120;min-width:190px;display:none;flex-direction:column}
+.cpop.on{display:flex}
+.cpop button{border:0;background:transparent;color:var(--ink);text-align:left;padding:11px 14px;border-radius:12px;font:500 14.5px inherit;cursor:pointer;display:flex;align-items:center;gap:10px}
+.cpop button:hover{background:var(--bg2)}
+.cpop button.red{color:#d14343}
+.cpop hr{border:0;border-top:1px solid var(--line);margin:3px 8px}
+.ch-top{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.ch-srch{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
+.ch-srch input{border:0;background:transparent;outline:none;color:var(--ink);font:inherit;width:100%}
+.ch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+.ch-row:last-child{border-bottom:0}
+.ch-row b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ch-row small{color:var(--mut);font-size:12.5px;flex:none}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.vtile{position:relative;border-radius:16px;overflow:hidden;background:#141413;aspect-ratio:3/4}
+.vtile video{width:100%;height:100%;object-fit:cover;display:block}
+.vtile .vlbl{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;padding:10px 0}
+.atile{background:var(--bg2);border-radius:16px;padding:12px 6px;text-align:center}
+.atile .avc{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;margin:0 auto 6px;font:600 19px Newsreader,Georgia,serif}
+
 </style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head><body>
 
@@ -236,15 +266,18 @@ html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
  <div class="sheet" id="sheet"></div>
 </section>
 <div class="drawer" id="drawer"><div class="dpanel">
- <div class="logo serif" style="justify-content:flex-start;font-size:30px;margin-bottom:22px">SOLVYAONE</div>
- <button class="nav" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+ <div class="logo serif" style="justify-content:flex-start;font-size:28px;margin-bottom:14px">SOLVYAONE</div>
+ <button class="nav" data-v="allchats"><svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h9a2 2 0 012 2v7a2 2 0 01-2 2H8l-4 3V6z"/></svg>Chats</button>
  <button class="nav" data-v="groups"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Chat with Group</button>
  <button class="nav" data-v="connect"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>Instant Connect</button>
- <button class="nav" data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></svg>Solvya AI</button>
- <div style="flex:1"></div>
- <p class="small" style="font-size:12px;text-align:left;margin:0 4px 8px">Founder &amp; Developed by Prathmesh Chindhe</p>
- <button class="nav" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</button>
+ <button class="nav" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+ <div id="dChatsBox" style="flex:1;overflow-y:auto;margin-top:6px"></div>
+ <div class="dfoot">
+  <button class="circ" id="dSetBtn" aria-label="Settings" style="width:42px;height:42px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
+  <button class="dnew" id="dNewChat" aria-label="New Chat" title="New Chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+ </div>
 </div><div class="dshade" id="dshade"></div></div>
+<div class="cpop" id="chatCtx"></div>
 
 <!-- ADMIN -->
 
@@ -420,7 +453,7 @@ function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=nul
  document.addEventListener('click',()=>pm&&pm.classList.remove('on'),{once:false});
  $$('#attmenu button').forEach(b=>b.onclick=()=>{pm.classList.remove('on');const k=b.dataset.pick;if(k==='cam')$('#fCam').click();else if(k==='img')$('#fImg').click();else $('#fDoc').click()});
  ['#fCam','#fImg','#fDoc'].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>{drawAttBar('#attbar',sync);sync()});el.value=''}});
- const send=async()=>{const t=q.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];chat.push({r:'u',t:t||'Analyze attached file',atts},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
+ const send=async()=>{const t=q.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];chat.push({r:'u',t:t||'Analyze attached file',atts},{r:'a',t:'Thinking…'});saveCurAiChat();view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}saveCurAiChat();view('chat')};
  $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()};sync()}
 let rtcTimer=null,rtcPeers={},rtcRoom=null,gChatTimer=null,qrStream=null,qrScanTimer=null;
 function stopMedia(){
@@ -435,7 +468,7 @@ function stopMedia(){
 function newView(v){
  stopMedia();$('#app').classList.toggle('home',v==='home'||v==='chat');
  const s=$('#sheet'),t=$('#vtitle');
- if(v==='home'){chat=[];curView=v;t.textContent='';
+ if(v==='home'){chat=[];curChatId=null;curView=v;t.textContent='';
   s.innerHTML=`<div class="center"><svg class="spin" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><div class="brand serif" aria-label="SOLVYAONE">${[...'SOLVYAONE'].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${c}</span>`).join('')}</div><h1 class="serif" style="font-size:25px">${greet()}, how are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div id="annbox" style="width:100%;display:flex;flex-direction:column;gap:8px"></div></div><p class="small" style="font-size:12px;margin:0 0 8px">Founder &amp; Developed by Prathmesh Chindhe</p>${composer('Type or hold to talk')}`;
   applyLiveToDom();bindComposer();drawAnn();
   const pb=$('.plan');if(pb)pb.onclick=openPlansModal;
@@ -445,6 +478,7 @@ function newView(v){
   s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
   bindComposer();$$('.acts button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='copy'){try{navigator.clipboard.writeText(chat[chat.length-1].t)}catch(e){}b.classList.add('on')}else if(a==='re')view('chat');else b.classList.toggle('on')});return true}
  if(v==='groups'){curView=v;t.textContent='Chat with Group';return renderGroupHub(-1),true}
+ if(v==='allchats'){curView=v;t.textContent='Chats';return renderAllChats(),true}
  return false}
 
 let activeGcat=-1,showCreateG=false;
@@ -501,13 +535,15 @@ function renderGroupHub(catFilter){
 function catView(i){
  stopMedia();curView='groups';$('#vtitle').textContent=GC[i];const s=$('#sheet'),L=gload().filter(g=>g.cat===i);
  s.innerHTML=`<button class="chip" id="bk">← All groups</button><div style="margin-top:14px">${L.map(g=>{const m=g.members.includes(me.username),p=g.reqs.includes(me.username);return `<div class="card row"><div><b>${esc(g.name)}</b><div class="small" style="text-align:left">${g.members.length} members · ${g.priv?'Private':'Public'}</div></div><button class="chip" data-o="${g.id}">${m?'Open':g.priv?(p?'Requested':'Request'):'Join'}</button></div>`}).join('')||'<p class="small">No groups yet. Create the first one.</p>'}</div><div class="card"><b>Create a group</b><input class="ta" id="gn" maxlength="40" placeholder="Group name" style="margin-top:10px"><textarea class="ta" id="gd" rows="2" placeholder="Description"></textarea><select class="ta" id="gp"><option value="0">Public</option><option value="1">Private (admin approval)</option></select><button class="pill" id="gc" style="height:48px">Create group</button></div>`;
- $('#bk').onclick=()=>view('groups');
+ if($('#bk'))$('#bk').onclick=()=>view('groups');if($('#backToGrp'))$('#backToGrp').onclick=()=>groupView(id,'overview');
  $('#gc').onclick=()=>{const n=$('#gn').value.trim();if(n.length<3)return;const g={id:'g'+Date.now(),cat:i,name:n,desc:$('#gd').value.trim(),priv:$('#gp').value==='1',code:Math.random().toString(36).slice(2,10),owner:me.username,members:[me.username],reqs:[],msgs:[],events:[],qs:[]};gsave(gload().concat(g));inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview')};
  $$('#sheet [data-o]').forEach(b=>b.onclick=()=>{const g=gget(b.dataset.o);if(g.members.includes(me.username)){gtab='overview';return groupView(g.id,'overview')}
   if(g.priv){if(!g.reqs.includes(me.username))gupd(g.id,x=>x.reqs.push(me.username));catView(i)}else{gupd(g.id,x=>x.members.push(me.username));gtab='overview';groupView(g.id,'overview')}})}
 let gSharedMap={},rejectedCalls={};
 function groupView(id,tab){
  stopMedia();if(tab)gtab=tab;else if(!gtab)gtab='overview';
+ if(!window._gFetched)window._gFetched={};
+ if(!window._gFetched[id]){window._gFetched[id]=1;fetch('/api/groups/'+encodeURIComponent(id)).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.group){gupd(id,x=>Object.assign(x,d.group));if(curView==='groups'&&lvl===2&&gtab!=='voice'&&gtab!=='video')groupView(id,gtab);}}).catch(()=>{});}
  const g=gget(id);if(!g)return view('groups');
  const own=g.owner===me.username,isMem=(g.members||[]).includes(me.username),s=$('#sheet');$('#vtitle').textContent=g.name;
  const unlocked=(g.members||[]).length>=2;
@@ -577,27 +613,27 @@ function groupView(id,tab){
   const vd=gtab==='video';
   const callLink=link+'?call='+(vd?'video':'voice');
   const callQr='https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data='+encodeURIComponent(callLink);
-  b=`<div id="ringBox"></div>
+  b=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+   <button class="chip" id="backToGrp" style="padding:8px 13px;font-size:13px;font-weight:600">← Back to Group</button>
+   <span class="chip" id="callCount" style="padding:5px 10px;font-size:12px">0 / 10 joined</span>
+  </div>
+  <div id="ringBox"></div>
   <div class="card" style="text-align:center">
-   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-    <span id="callBadge" class="small" style="font-weight:700;color:var(--acc);text-align:left">Ready · ${vd?'Video':'Voice'} Room</span>
-    <span class="chip" id="callCount" style="padding:4px 9px;font-size:11.5px">0 / 10 joined</span>
+   <div id="callBadge" class="small" style="font-weight:700;color:var(--acc);margin-bottom:10px">Ready · ${esc(g.name)} ${vd?'Video':'Voice'} Call</div>
+   <div id="vGrid" class="vgrid" style="display:${vd?'grid':'none'}">
+    <div class="vtile"><video id="lv" autoplay muted playsinline></video><span class="vlbl">You (@${esc(me.username)})</span></div>
    </div>
-   <div style="position:relative;display:${vd?'block':'none'};margin-bottom:10px">
-    <video id="rv" autoplay playsinline style="width:100%;max-height:260px;border-radius:16px;background:#141413;object-fit:cover"></video>
-    <video id="lv" autoplay muted playsinline style="width:92px;height:122px;border-radius:12px;position:absolute;right:10px;bottom:10px;border:2px solid #fff;background:#222;object-fit:cover"></video>
+   <div id="aGrid" class="agrid" style="display:${vd?'none':'grid'}">
+    <div class="atile"><div class="avc">${esc((me.username||'U')[0].toUpperCase())}</div><b style="font-size:12px">@${esc(me.username)}</b></div>
    </div>
-   <audio id="ra" autoplay ${vd?'hidden':''}></audio>
-   <div id="vAv" style="display:${vd?'none':'flex'};justify-content:center;gap:10px;padding:12px 0;flex-wrap:wrap">
-    <div style="width:60px;height:60px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 22px Newsreader,Georgia,serif">${esc((me.username||'U')[0].toUpperCase())}</div>
-   </div>
+   <div id="rAudios"></div>
    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px">
     <button class="pill" id="cs" style="height:46px;padding:0 18px">${vd?'📹 Join Video Call':'📞 Join Voice Call'}</button>
     <button class="chip" id="cm" hidden>🎙 Mute</button>
     ${vd?'<button class="chip" id="ccam" hidden>📷 Cam Off</button><button class="chip" id="cflip" hidden>🔄 Flip</button>':''}
     <button class="chip" id="cend" style="background:#c43b3b;color:#fff;border-color:#c43b3b" hidden>End Call</button>
    </div>
-   <p class="small" id="cn" style="margin-top:8px">Max 10 members · Tap Join to ring &amp; connect with group members.</p>
+   <p class="small" id="cn" style="margin-top:8px">Max 10 members · Share QR/link to invite others.</p>
    <div id="callParts" style="margin-top:10px;text-align:left"></div>
   </div>
   <div class="card" style="text-align:center">
@@ -622,7 +658,8 @@ function groupView(id,tab){
   b=`<div class="card"><input class="ta" id="et" placeholder="Event title"><input class="ta" id="ed" type="date"><button class="pill" id="ea" style="height:48px">Add event</button></div>${(g.events||[]).map(e=>`<div class="card row"><b>${esc(e.t)}</b><span class="small">${esc(e.d)}</span></div>`).join('')||'<p class="small">No events yet.</p>'}`;
  }
 
- s.innerHTML=`
+ const inCallTab=(gtab==='voice'||gtab==='video')&&unlocked;
+ s.innerHTML=inCallTab?b:`
   <div class="gbanner compact">
    <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
     <div class="gav" style="width:42px;height:42px;font-size:20px;border-radius:12px">${esc(g.name[0])}</div>
@@ -708,7 +745,7 @@ function groupView(id,tab){
      groupView(id,'overview');
     }
    }catch(e){}
-  },900);
+  },600);
  }
 
  if($('#cs')){
@@ -723,6 +760,7 @@ function groupView(id,tab){
   const renderCallParticipants=(peers)=>{
    const all=[me.username].concat(peers||[]).filter((v,i,a)=>a.indexOf(v)===i);
    if($('#callCount'))$('#callCount').textContent=all.length+' / 10 joined';
+   if(!vd&&$('#aGrid'))$('#aGrid').innerHTML=all.map(u=>`<div class="atile"><div class="avc">${esc((u||'U')[0].toUpperCase())}</div><b style="font-size:12px">@${esc(u)}</b></div>`).join('');
    if($('#callParts')){
     $('#callParts').innerHTML=`<b style="font-size:12.5px">In Call (${all.length}/10)</b>`+all.map(u=>`<div class="row" style="padding:7px 0"><span>🟢 @${esc(u)}${u===g.owner?' · Host':''}</span>${own&&u!==me.username?`<button class="del" data-kick="${esc(u)}">Remove</button>`:''}</div>`).join('');
     $$('[data-kick]').forEach(b=>b.onclick=()=>{sendSig(b.dataset.kick,'kick',{});b.parentElement.remove()});
@@ -751,8 +789,15 @@ function groupView(id,tab){
    };
    pc.ontrack=e=>{
     const ms=e.streams[0];
-    if(vd&&$('#rv')){$('#rv').srcObject=ms;$('#rv').play().catch(()=>{})}
-    if(!vd&&$('#ra')){$('#ra').srcObject=ms;$('#ra').play().catch(()=>{})}
+    if(vd&&$('#vGrid')){
+     let vt=document.getElementById('vt_'+peer);
+     if(!vt){vt=document.createElement('div');vt.className='vtile';vt.id='vt_'+peer;vt.innerHTML='<video autoplay playsinline></video><span class="vlbl">@'+esc(peer)+'</span>';$('#vGrid').appendChild(vt)}
+     const v=vt.querySelector('video');v.srcObject=ms;v.play().catch(()=>{});
+    }else if(!vd&&$('#rAudios')){
+     let au=document.getElementById('au_'+peer);
+     if(!au){au=document.createElement('audio');au.id='au_'+peer;au.autoplay=true;$('#rAudios').appendChild(au)}
+     au.srcObject=ms;au.play().catch(()=>{});
+    }
     if($('#callBadge'))$('#callBadge').textContent='🟢 Connected with @'+peer;
    };
    if(initiator){
@@ -835,7 +880,7 @@ function groupView(id,tab){
  $$('[data-no]').forEach(x=>x.onclick=async()=>{const u=x.dataset.no;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'reject',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u)});groupView(id)});
  $$('[data-rm]').forEach(x=>x.onclick=async()=>{const u=x.dataset.rm;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'remove',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id,'members')}}catch(e){}gupd(id,g=>{g.members=(g.members||[]).filter(r=>r!==u)});groupView(id,'members')});
 }
-$('#menu').onclick=()=>$('#drawer').classList.add('on');
+$('#menu').onclick=()=>{renderDrawerChats();$('#drawer').classList.add('on')};if($('#dSetBtn'))$('#dSetBtn').onclick=()=>{$('#drawer').classList.remove('on');view('settings')};if($('#dNewChat'))$('#dNewChat').onclick=()=>{$('#drawer').classList.remove('on');view('home')};
 $('#dshade').onclick=()=>$('#drawer').classList.remove('on');
 $$('.nav').forEach(b=>b.onclick=()=>{$('#drawer').classList.remove('on');view(b.dataset.v)});
 
@@ -848,7 +893,7 @@ const drawAnn=()=>{const b=$('#annbox');if(!b)return;const lv=store.get('sv_live
 setInterval(drawAnn,3000);
 /* ===== BACK (X) ===== */
 let lvl=0,lcat=0;
-const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};const ah=$('.apphead');if(ah)ah.style.display=(lvl===2?'none':'flex');$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
+const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};const ah=$('.apphead');if(ah)ah.style.display=(lvl===2||curView==='allchats'?'none':'flex');$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
 const _v=view,_c=catView,_g=groupView;
 view=function(v){_v(v);lvl=0;updX()};
 catView=function(i){_c(i);lvl=1;lcat=i;updX()};
@@ -1061,6 +1106,124 @@ function openQrScannerModal(){
  setTimeout(tryPending,500);
  setInterval(tryPending,1200);
 })();
+
+
+let curChatId=null,pinnedOpen=true,chatFilter='all',chatSearch='';
+const loadAiChats=()=>store.get('sv_ai_chats')||[];
+const saveAiChats=arr=>store.set('sv_ai_chats',arr);
+function saveCurAiChat(){
+ if(!chat.length)return;
+ let arr=loadAiChats();
+ if(!curChatId){
+  curChatId='c_'+Date.now();
+  const title=(chat[0].t||'New Chat').slice(0,48);
+  arr.unshift({id:curChatId,title,msgs:chat.slice(),ts:Date.now(),pinned:false,archived:false});
+ }else{
+  const c=arr.find(x=>x.id===curChatId);
+  if(c){c.msgs=chat.slice();c.ts=Date.now();}
+  else arr.unshift({id:curChatId,title:(chat[0].t||'New Chat').slice(0,48),msgs:chat.slice(),ts:Date.now(),pinned:false,archived:false});
+ }
+ saveAiChats(arr.slice(0,50));
+}
+function openSavedChat(cid){
+ const c=loadAiChats().find(x=>x.id===cid);if(!c)return;
+ curChatId=c.id;chat=c.msgs.slice();$('#drawer').classList.remove('on');view('chat');
+}
+function relTime(ts){
+ const d=Math.max(1,Math.floor((Date.now()-ts)/60000));
+ if(d<60)return d+'m';const h=Math.floor(d/60);if(h<24)return h+'h';return Math.floor(h/24)+'d';
+}
+function showChatCtx(cid,anchorEl,e){
+ const c=loadAiChats().find(x=>x.id===cid);if(!c)return;
+ const pop=$('#chatCtx');
+ const r=anchorEl.getBoundingClientRect();
+ pop.innerHTML=`
+  <button data-ca="pin">${c.pinned?'📌 Unpin':'📌 Pin'}</button>
+  <button data-ca="ren">✏️ Rename</button>
+  <button data-ca="arc">${c.archived?'📤 Unarchive':'📦 Archive'}</button>
+  <hr>
+  <button class="red" data-ca="del">🗑️ Delete</button>`;
+ pop.style.left=Math.min(window.innerWidth-205,Math.max(12,r.left+40))+'px';
+ pop.style.top=Math.min(window.innerHeight-210,r.bottom+4)+'px';
+ pop.classList.add('on');
+ anchorEl.classList.add('hl');
+ pop.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  pop.classList.remove('on');anchorEl.classList.remove('hl');
+  let arr=loadAiChats();const tgt=arr.find(x=>x.id===cid);if(!tgt)return;
+  const a=b.dataset.ca;
+  if(a==='pin')tgt.pinned=!tgt.pinned;
+  else if(a==='arc'){tgt.archived=!tgt.archived;if(tgt.archived)tgt.pinned=false}
+  else if(a==='ren'){const nn=prompt('Rename chat',tgt.title);if(nn&&nn.trim())tgt.title=nn.trim().slice(0,60)}
+  else if(a==='del'){arr=arr.filter(x=>x.id!==cid);if(curChatId===cid){curChatId=null;chat=[]}}
+  saveAiChats(arr);renderDrawerChats();if(curView==='allchats')renderAllChats();
+ });
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#chatCtx')){$('#chatCtx')&&$('#chatCtx').classList.remove('on');$$('.dchat.hl').forEach(x=>x.classList.remove('hl'))}});
+function attachLongPress(el,cid){
+ let t=null,moved=false;
+ el.addEventListener('pointerdown',e=>{moved=false;t=setTimeout(()=>{if(!moved)showChatCtx(cid,el,e)},420)});
+ el.addEventListener('pointermove',()=>{moved=true;if(t)clearTimeout(t)});
+ el.addEventListener('pointerup',()=>{if(t)clearTimeout(t)});
+ el.addEventListener('pointercancel',()=>{if(t)clearTimeout(t)});
+ el.addEventListener('contextmenu',e=>{e.preventDefault();showChatCtx(cid,el,e)});
+}
+function renderDrawerChats(){
+ const box=$('#dChatsBox');if(!box)return;
+ const all=loadAiChats().filter(c=>!c.archived);
+ const pinned=all.filter(c=>c.pinned);
+ const recents=all.filter(c=>!c.pinned).slice(0,3);
+ let h='';
+ if(pinned.length){
+  h+=`<div class="dsec-h" id="pinTog"><span>Pinned</span><span>${pinnedOpen?'^':'⌄'}</span></div>`;
+  if(pinnedOpen)h+=pinned.map(c=>`<button class="dchat" data-cid="${c.id}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H8l-4 3V6z"/></svg><span>${esc(c.title)}</span></button>`).join('');
+ }
+ h+=`<div class="dsec-h"><span>Recents</span></div>`;
+ if(recents.length){
+  h+=recents.map(c=>`<button class="dchat" data-cid="${c.id}"><span>${esc(c.title)}</span></button>`).join('');
+ }else{
+  h+=`<div class="small" style="text-align:left;padding:6px 10px">No chats yet</div>`;
+ }
+ h+=`<button class="dviewall" id="dViewAll"><span>View all</span><span>›</span></button>`;
+ box.innerHTML=h;
+ if($('#pinTog'))$('#pinTog').onclick=()=>{pinnedOpen=!pinnedOpen;renderDrawerChats()};
+ if($('#dViewAll'))$('#dViewAll').onclick=()=>{$('#drawer').classList.remove('on');view('allchats')};
+ box.querySelectorAll('.dchat').forEach(el=>{
+  const cid=el.dataset.cid;
+  el.onclick=()=>openSavedChat(cid);
+  attachLongPress(el,cid);
+ });
+}
+function renderAllChats(){
+ const s=$('#sheet');
+ const list=loadAiChats().filter(c=>{
+  if(chatFilter==='pinned')return c.pinned&&!c.archived;
+  if(chatFilter==='archived')return c.archived;
+  return !c.archived;
+ }).filter(c=>!chatSearch||c.title.toLowerCase().includes(chatSearch.toLowerCase()));
+ s.innerHTML=`
+  <div class="ch-top">
+   <button class="circ" id="chBk" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+   <div class="ch-srch"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><input id="chSrchInp" value="${esc(chatSearch)}" placeholder="Search"></div>
+   <div style="position:relative">
+    <button class="circ" id="chFiltBtn" aria-label="Filter"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+    <div class="cpop" id="chFiltPop" style="position:absolute;right:0;top:48px;min-width:165px">
+     <button data-cf="all">💬 All ${chatFilter==='all'?'✓':''}</button>
+     <button data-cf="pinned">📌 Pinned ${chatFilter==='pinned'?'✓':''}</button>
+     <hr>
+     <button data-cf="archived">📦 Archived ${chatFilter==='archived'?'✓':''}</button>
+    </div>
+   </div>
+  </div>
+  <h1 class="serif" style="text-align:left;font-size:28px;margin:0 0 12px">Chats</h1>
+  <div class="card" style="padding:0;overflow:hidden">
+   ${list.length?list.map(c=>`<div class="ch-row" data-cid="${c.id}"><b>${c.pinned?'📌 ':''}${esc(c.title)}</b><small>${relTime(c.ts)}</small></div>`).join(''):`<p class="small" style="padding:20px">No ${chatFilter==='all'?'':chatFilter+' '}chats found.</p>`}
+  </div>`;
+ $('#chBk').onclick=()=>view('home');
+ $('#chSrchInp').oninput=e=>{chatSearch=e.target.value;renderAllChats();const inp=$('#chSrchInp');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}};
+ $('#chFiltBtn').onclick=e=>{e.stopPropagation();$('#chFiltPop').classList.toggle('on')};
+ $$('#chFiltPop button').forEach(b=>b.onclick=()=>{chatFilter=b.dataset.cf;$('#chFiltPop').classList.remove('on');renderAllChats()});
+ $$('.ch-row').forEach(el=>{const cid=el.dataset.cid;el.onclick=()=>openSavedChat(cid);attachLongPress(el,cid)});
+}
 
 route();
 })();
