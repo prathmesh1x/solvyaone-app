@@ -288,6 +288,14 @@ async def serve_admin():
     return FileResponse(str(STATIC_DIR / "admin.html"))
 
 
+@app.get("/admin-manifest.json")
+async def serve_admin_manifest():
+    p = STATIC_DIR / "admin-manifest.json"
+    if p.exists():
+        return FileResponse(p, media_type="application/manifest+json")
+    raise HTTPException(404)
+
+
 @app.get("/manifest.json")
 async def serve_manifest():
     return FileResponse(str(STATIC_DIR / "manifest.json"), media_type="application/manifest+json")
@@ -751,7 +759,7 @@ async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
 async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
     st = await _require_admin(x_solvya_admin)
     body = await request.json()
-    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings"):
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings", "tutorial"):
         if k in body:
             st[k] = body[k]
     await _save_state(st)
