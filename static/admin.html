@@ -43,7 +43,7 @@ input[type=text],input:not([type]),textarea,select{width:100%;padding:9px 10px;b
 textarea{min-height:80px;resize:vertical}
 .kan{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.kan>div{background:var(--bg);border-radius:14px;padding:10px}
 .kan h4{margin:0 0 8px}.kan .card{padding:10px;margin-bottom:8px}
-.tg{width:42px;height:24px;border-radius:99px;background:var(--bd);position:relative;border:0;cursor:pointer;flex:none}.tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}.tg.on{background:var(--ok)}.tg.on::after{left:21px}
+.tg{width:42px;height:24px;border-radius:99px;background:var(--bd);position:relative;border:0;cursor:pointer;flex:none}.tg{transition:background .25s ease}.tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .25s cubic-bezier(.2,.9,.3,1)}.tg.on{background:var(--ok)}.tg.on::after{left:21px}
 .plans{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.plans .card{text-align:center;border-top:4px solid var(--pr)}.plans .pop{border-top-color:var(--pr2);transform:scale(1.02)}.plans b{font-size:28px}
 .ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:800;background:conic-gradient(var(--ok) calc(var(--v)*1%),var(--bd) 0)}.ring span{width:84px;height:84px;border-radius:50%;background:var(--card);display:grid;place-items:center}
 .tl{border-left:2px solid var(--pr);margin-left:6px;padding-left:14px}.tl div{position:relative;padding:0 0 12px}.tl div::before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--pr2)}
@@ -52,8 +52,8 @@ textarea{min-height:80px;resize:vertical}
 .code{font:700 20px ui-monospace,monospace;letter-spacing:3px;background:var(--bg);padding:8px 12px;border-radius:10px;display:inline-block}
 .scr{overflow-x:auto}.r2{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}.menu{display:none;position:absolute;right:10px;top:100%;margin-top:6px;width:250px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:6px;box-shadow:0 10px 30px #0004;z-index:30}.menu.open{display:block}.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:500}.menu button.on{background:linear-gradient(90deg,var(--pr),var(--pr2));color:#fff}.menu hr{border:0;border-top:1px solid var(--bd);margin:4px 0}.menu .lo{color:var(--er);font-weight:700}#clk{font-variant-numeric:tabular-nums;font-weight:600;color:var(--tx)}.modes{padding:12px 12px 16px!important}main{padding-top:4px}.wl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px;border-radius:18px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4f46e5)}.kg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}@media(min-width:700px){.kg{grid-template-columns:repeat(4,1fr)}}.kc{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px}.ki{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;margin-bottom:8px}.kn{font-size:24px;font-weight:800}.kd{font-size:11px;color:var(--ok);font-weight:600;margin-top:2px}.g2c{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px}.g2c .card{margin:0}.pb{height:7px;background:var(--bg);border-radius:9px;margin-top:5px;overflow:hidden}.pb i{display:block;height:100%;border-radius:9px}.ld{width:8px;height:8px;border-radius:50%;background:var(--pr);flex:none}input[type=password]{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}.gate{max-width:420px;margin:14px auto}.gh{text-align:center;color:#fff;padding:26px 16px;border-radius:20px;margin-bottom:12px;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4f46e5)}.gt{display:flex;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:12px}.gt button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font-weight:600;cursor:pointer}.gt .on{background:var(--pr);color:#fff}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:99px;z-index:20}
-</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></head><body>
-<div class="top"><span class="logo">SolvyaOne</span><span class="pill" id="who"></span><span class="sp"></span><button class="btn g" id="dots" onclick="toggleMenu(event)" style="padding:4px 12px;font-size:20px;line-height:1">⋮</button><div class="menu" id="menu"></div><div class="r2"><span class="pill"><i class="dot" style="background:var(--er)"></i><span id="clk">--:--:-- --</span><b style="color:var(--er);font-size:10px">LIVE</b></span><span class="pill"><i class="dot"></i><span id="tm">Sync 3s</span></span><button class="btn g s" onclick="syncNow()">⟳ Refresh</button><button class="btn s act" id="pub" onclick="publish()">Publish live</button></div></div>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap"></head><body>
+<div class="top" style="gap:6px;padding:8px 10px"><span class="logo">SOLVYAONE</span><span class="pill" id="who" style="padding:3px 8px;font-size:11px"></span><span class="sp"></span><button class="btn g s" onclick="admDark()" title="Theme" style="padding:4px 8px;border-radius:99px;font-size:13px">◐</button><button class="btn g" id="dots" onclick="toggleMenu(event)" style="padding:3px 10px;font-size:18px;line-height:1">⋮</button><div class="menu" id="menu"></div><div class="r2" style="gap:5px;flex-wrap:nowrap;overflow-x:auto"><span class="pill" style="padding:4px 8px;font-size:11px;white-space:nowrap"><i class="dot" style="background:var(--er)"></i><span id="clk">--:--:--</span><b style="color:var(--er);font-size:9px">LIVE</b></span><span class="pill" style="padding:4px 8px;font-size:11px;white-space:nowrap;gap:5px"><i class="dot"></i><span id="tm">3s</span><button onclick="syncNow(true)" title="Refresh" style="border:0;background:none;padding:0 2px;cursor:pointer;font-size:13px;line-height:1">↻</button></span><button class="btn s act" id="pub" onclick="publish()" style="padding:5px 10px;font-size:11.5px;white-space:nowrap;margin-left:auto">Publish live</button></div></div>
 <div class="modes" id="modes"></div>
 <div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -68,10 +68,10 @@ const def={users:[{n:'Aarav Mehta',e:'aarav@mail.com',ban:0},{n:'Sneha Rao',e:'s
 groups:[{n:'Design Hub',m:1240,c:'#5b5bf0'},{n:'Startup Circle',m:860,c:'#ec4899'},{n:'Code Club',m:2310,c:'#0ea5a4'}],
 posts:[{a:'Sneha Rao',t:'Launching my first app today!',s:'ok'},{a:'Rohan Das',t:'Buy cheap followers here',s:'wa'}],
 reports:[{t:'Spam post in Startup Circle',s:0},{t:'Fake profile reported',s:1},{t:'Abusive comment',s:2}],
-ai:{model:'Balanced',temp:50,mod:1,sum:1,chat:0},
+ai:{model:'Balanced',temp:50,len:'Medium',lang:'Auto',prompt:'',mod:1,sum:1,chat:1,steps:1},
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
-ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{title:'Everything you need, in one place',tag:'Connect. Share. Grow.',body:'SolvyaOne brings communities, groups and calls together.'},
-sec:{twofa:1,ip:0,lock:1},money:{ads:1,payments:0},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
+ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],
+sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
 let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
 try{sess=JSON.parse(sessionStorage.getItem('sv_sess'))}catch(e){}
 if(!sess)sess={role:'none'};
@@ -117,8 +117,8 @@ abuse(){
   return `<h2>🚨 Abuse Alerts &amp; Chat Monitor</h2>
   <div class="card" style="background:rgba(18,164,107,.1);border-color:rgba(18,164,107,.3)"><b>🛡️ Strict Word Blocking: ON</b><div class="mu">Any abusive English, Hindi or Hinglish word anywhere on SOLVYAONE is blocked instantly and logged below with @username.</div></div>
   <div class="card"><b>Abuse Violations (${ab.length})</b>${ab.length?ab.map((r,i)=>{
-    const m=String(r.t||'').match(/@([a-z0-9_]+)/i), who=m?m[1]:'';
-    return `<div class="row"><div class="f1"><b style="color:var(--er)">${esc(r.t)}</b></div>${who?`<button class="btn er s act" onclick="banByName('${esc(who)}')">Ban @${esc(who)}</button>`:''}</div>`;
+    const m=String(r.t||'').match(/@([a-z0-9_]+)/i), who=r.u||(m?m[1]:'user'), wd=r.w||'blocked';
+    return `<div class="row"><div class="f1"><b style="color:var(--er)">@${esc(who)}</b> <span class="tag er">Word: "${esc(wd)}"</span><div class="mu">${esc(r.msg||r.t||'')}</div></div><div style="display:flex;gap:4px"><button class="btn g s act" onclick="warnU('${esc(who)}')">Warn</button><button class="btn er s act" onclick="banByName('${esc(who)}')">Ban</button><button class="btn g s act" onclick="S.reports=S.reports.filter(x=>x!==S.reports[${i}]);save();render()">✕</button></div></div>`;
   }).join(''):'<div class="mu" style="margin-top:6px">No abuse attempts detected yet.</div>'}</div>
   <div class="card"><b>All Group Chats (${gchats.length})</b>${gchats.length?gchats.slice(-20).reverse().map(c=>`<div class="row"><div class="f1"><b>@${esc(c.u)}</b> <span class="tag">${esc(c.g)}</span><div>${esc(c.t)}</div></div><button class="btn er s act" onclick="S.groups[${c.gi}].msgs.splice(${c.mi},1);lg('Deleted msg by @${esc(c.u)}');save();render()">Delete</button></div>`).join(''):'<div class="mu" style="margin-top:6px">No group chat messages yet.</div>'}</div>`;
 },
@@ -153,26 +153,59 @@ groups(){
 },
 posts(){return `<h2>Posts</h2>${S.posts.map((p,i)=>`<div class="card"><div class="row" style="border:0;padding:0"><div class="av">${esc(p.a[0])}</div><div class="f1"><b>${esc(p.a)}</b><div>${esc(p.t)}</div></div><span class="tag ${p.s==='ok'?'ok':'wa'}">${p.s==='ok'?'Approved':'Pending'}</span></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn ok s act" onclick="S.posts[${i}].s='ok';lg('Post approved');save();render()">Approve</button><button class="btn er s act" onclick="S.posts.splice(${i},1);lg('Post removed');save();render()">Remove</button></div></div>`).join('')||'<div class="card mu">No posts</div>'}`},
 reports(){const c=['Open','In review','Resolved'];return `<h2>Reports</h2><div class="kan">${c.map((n,k)=>`<div><h4>${n} (${S.reports.filter(r=>r.s===k).length})</h4>${S.reports.map((r,i)=>r.s!==k?'':`<div class="card">${esc(r.t)}<div style="margin-top:6px">${k<2?`<button class="btn s act" onclick="S.reports[${i}].s=${k+1};lg('Report moved');save();render()">Move →</button>`:'<span class="tag ok">Done</span>'}</div></div>`).join('')}</div>`).join('')}</div>`},
-ai(){const a=S.ai;return `<h2>AI Settings</h2><div class="card"><label class="mu">Model</label><select class="act" onchange="S.ai.model=this.value;lg('AI model: '+this.value);save()">${['Fast','Balanced','Smart'].map(m=>`<option ${a.model===m?'selected':''}>${m}</option>`).join('')}</select><label class="mu" style="display:block;margin-top:12px">Creativity: <b id="tv">${a.temp}</b>%</label><input class="act" type="range" min="0" max="100" value="${a.temp}" oninput="tv.textContent=this.value;S.ai.temp=+this.value" onchange="lg('Creativity '+this.value);save()"></div>
-<div class="card">${[['mod','AI content moderation'],['sum','Auto post summaries'],['chat','Public AI chatbot']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(a[k],`S.ai.${k}=${a[k]?0:1};lg('AI ${n}');save();render()`)}</div>`).join('')}</div>`},
+ai(){const a=S.ai||{};return `<h2>🤖 Deep AI Settings</h2>
+<div class="card">
+  <label class="mu">AI Model Tier</label>
+  <select class="act" onchange="S.ai.model=this.value;lg('AI model: '+this.value);save()">${['Fast (Llama 8B)','Balanced (Llama 70B)','Smart (GPT-OSS 120B)','Qwen 3 32B'].map(m=>`<option ${a.model===m?'selected':''}>${m}</option>`).join('')}</select>
+  <label class="mu" style="display:block;margin-top:10px">Reply Length</label>
+  <select class="act" onchange="S.ai.len=this.value;save()">${['Short','Medium','Detailed'].map(m=>`<option ${(a.len||'Medium')===m?'selected':''}>${m}</option>`).join('')}</select>
+  <label class="mu" style="display:block;margin-top:10px">Default Language</label>
+  <select class="act" onchange="S.ai.lang=this.value;save()">${['Auto (Match User)','English','Hindi / Hinglish','Marathi'].map(m=>`<option ${(a.lang||'Auto (Match User)')===m?'selected':''}>${m}</option>`).join('')}</select>
+  <label class="mu" style="display:block;margin-top:10px">Creativity: <b id="tv">${a.temp||50}</b>%</label>
+  <input class="act" type="range" min="0" max="100" value="${a.temp||50}" oninput="tv.textContent=this.value;S.ai.temp=+this.value" onchange="lg('Creativity '+this.value);save()">
+  <label class="mu" style="display:block;margin-top:10px">Custom System Prompt (Optional)</label>
+  <textarea class="act" placeholder="Extra instructions for Solvya AI..." oninput="S.ai.prompt=this.value;save()">${esc(a.prompt||'')}</textarea>
+</div>
+<div class="card">${[['mod','AI content moderation'],['sum','Auto post summaries'],['chat','Public AI chatbot'],['steps','Step-by-step study answers']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(a[k],`S.ai.${k}=${a[k]?0:1};lg('AI ${n}');save();render()`)}</div>`).join('')}</div>`},
 subs(){const mn=S.money||{ads:1,payments:0};return `<h2>💳 Paid Plans &amp; Monetization</h2>
 <div class="card"><b>Money &amp; Ads Controls</b>
   <div class="row"><div class="f1"><b>📢 Show ads (Google AdSense)</b><div class="mu">Ads are hidden for paid plan users</div></div>${tg(mn.ads,`S.money=S.money||{ads:1,payments:0};S.money.ads=S.money.ads?0:1;lg('AdSense: '+(S.money.ads?'ON':'OFF'));save();render()`)}</div>
   <div class="row"><div class="f1"><b>💳 Payment gateway connected (Razorpay)</b><div class="mu">Switch on after adding Razorpay links below</div></div>${tg(mn.payments,`S.money=S.money||{ads:1,payments:0};S.money.payments=S.money.payments?0:1;lg('Payment gateway: '+(S.money.payments?'ON':'OFF'));save();render()`)}</div>
 </div>
-<div class="card act"><b>+ Add Paid Plan (Razorpay)</b><div style="display:grid;gap:8px;margin-top:8px"><input id="plN" placeholder="Plan name (e.g. Pro Student)"><input id="plP" type="number" placeholder="Price per month (₹)"><input id="plR" placeholder="Razorpay link (https://rzp.io/l/...)"><button class="btn act" onclick="addP()">+ Add Plan</button></div></div>
-<div class="plans">${S.plans.map((p,i)=>`<div class="card ${p.pop?'pop':''}"><div class="mu">${esc(p.n)}${p.pop?' · Popular':''}</div><b>₹${p.p}</b><div class="mu">per month</div><p>${p.u||0} subscribers</p><div class="tag">${p.payLink?'💳 Razorpay ON':'No link'}</div><div style="margin-top:8px"><button class="btn er s act" onclick="S.plans.splice(${i},1);save();render()">Delete</button></div></div>`).join('')}</div>`},
+<div class="card act"><b>+ Add / Update Paid Plan (Razorpay)</b><div style="display:grid;gap:8px;margin-top:8px"><input id="plN" placeholder="Plan name (e.g. Pro Student)"><input id="plP" type="number" placeholder="Price per month (₹)"><input id="plD" placeholder="Plan description (e.g. Unlimited AI, Ad-free, Study Groups)"><input id="plR" placeholder="Razorpay link (https://rzp.io/l/...)"><button class="btn act" onclick="addP()">+ Add Plan</button></div></div>
+<div class="plans">${S.plans.map((p,i)=>`<div class="card ${p.pop?'pop':''}"><div class="mu">${esc(p.n)}${p.pop?' · Popular':''}</div><b>₹${p.p}</b><div class="mu">per month</div><div class="mu" style="margin:6px 0">${esc(p.desc||'Standard access')}</div><p>${p.u||0} subscribers</p><div class="tag">${p.payLink?'💳 Razorpay ON':'No link'}</div><div style="margin-top:8px;display:flex;gap:6px;justify-content:center"><button class="btn g s act" onclick="editP(${i})">Edit</button><button class="btn er s act" onclick="S.plans.splice(${i},1);lg('Deleted plan ${esc(p.n)}');save();render()">Delete</button></div></div>`).join('')}</div>`},
 ann(){return `<h2>Announcements</h2><div class="card act"><input id="an" placeholder="Write an announcement"><button class="btn act" style="margin-top:8px" onclick="addA()">Add (goes live on Publish)</button></div><div class="card tl">${S.ann.map((a,i)=>`<div><b>${esc(a.t)}</b> ${tg(a.on,`S.ann[${i}].on=${a.on?0:1};save();render()`)}<button class="btn g s act" onclick="S.ann.splice(${i},1);save();render()">✕</button></div>`).join('')}</div>`},
-site(){const d=S.draft,lv=ld(L,null);return `<h2>Site Content</h2><div class="card act"><label class="mu">Headline</label><input value="${esc(d.title)}" oninput="S.draft.title=this.value;save();pv()"><label class="mu">Tagline</label><input value="${esc(d.tag)}" oninput="S.draft.tag=this.value;save();pv()"><label class="mu">Body</label><textarea oninput="S.draft.body=this.value;save();pv()">${esc(d.body)}</textarea></div><div class="card"><b>Draft preview</b><div class="site" style="margin-top:8px"><div class="hero"><div id="pt2" class="mu" style="color:#fffc">${esc(d.tag)}</div><h1 id="pt1">${esc(d.title)}</h1><div id="pt3">${esc(d.body)}</div></div></div><p class="mu">${lv?'Main site last published '+tm(lv.at):'Not published yet'} · press Publish live above.</p></div>`},
-sec(){const s=S.sec,sc=40+(s.twofa?30:0)+(s.ip?15:0)+(s.lock?15:0);return `<h2>Security</h2><div class="card" style="display:flex;gap:16px;align-items:center"><div class="ring" style="--v:${sc}"><span>${sc}</span></div><div><b>Security score</b><div class="mu">Turn on every protection to reach 100</div></div></div><div class="card">${[['twofa','Two-factor login'],['ip','IP allow-list'],['lock','Auto-lock after 5 failed logins']].map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(s[k],`S.sec.${k}=${s[k]?0:1};lg('Security: ${n}');save();render()`)}</div>`).join('')}</div>`},
+site(){const d=S.draft||{},lv=ld(L,null),cf=S.font||'Inter';return `<h2>🎨 Site Content &amp; Fonts</h2>
+<div class="card act">
+  <b>3 Font Styles (Site &amp; Admin Chats)</b>
+  <div style="display:flex;gap:6px;margin-top:8px">${['Inter','Newsreader','Poppins'].map(fn=>`<button class="btn ${cf===fn?'':'g'} s" style="flex:1;font-family:'${fn}',sans-serif" onclick="setAppFont('${fn}')">${fn}</button>`).join('')}</div>
+</div>
+<div class="card act">
+  <label class="mu">Brand Name</label><input value="${esc(d.brand||'SOLVYAONE')}" oninput="S.draft.brand=this.value;save()">
+  <label class="mu" style="display:block;margin-top:8px">Login Headline / Slogan</label><input value="${esc(d.title||'')}" oninput="S.draft.title=this.value;save()">
+  <label class="mu" style="display:block;margin-top:8px">Plan Badge Text</label><input value="${esc(d.tag||'')}" oninput="S.draft.tag=this.value;save()">
+  <label class="mu" style="display:block;margin-top:8px">Home Greeting / Subtitle</label><input value="${esc(d.body||'')}" oninput="S.draft.body=this.value;save()">
+  <label class="mu" style="display:block;margin-top:8px">Footer Credit</label><input value="${esc(d.footer||'Founder & Developed by Prathmesh Chindhe')}" oninput="S.draft.footer=this.value;save()">
+  <button class="btn" style="width:100%;margin-top:10px" onclick="publish()">🚀 Publish All to Main Site</button>
+</div>
+<p class="mu">${lv?'Main site last published '+tm(lv.at):'Press Publish live to push changes to Main Site.'}</p>`},
+sec(){const s=S.sec||{},ks=[['twofa','Two-factor login',20],['ip','IP allow-list',15],['lock','Auto-lock after 5 failed logins',15],['temp','Block temporary / disposable emails',15],['abuse','Strict Abuse & Profanity Filter',20],['dev','Device fingerprint session lock',15]];const sc=Math.min(100,ks.reduce((a,[k,,w])=>a+(s[k]?w:0),0));return `<h2>🛡️ Security (${sc}/100)</h2><div class="card" style="display:flex;gap:16px;align-items:center"><div class="ring" style="--v:${sc}"><span>${sc}</span></div><div><b>Security score</b><div class="mu">Turn on all 6 protections to reach 100</div></div></div><div class="card">${ks.map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(s[k],`S.sec=S.sec||{};S.sec.${k}=${s[k]?0:1};lg('Security: ${n}');save();render()`)}</div>`).join('')}</div>`},
 log(){return `<h2>Activity Log</h2><div class="card tl">${S.log.map(l=>`<div><b>${esc(l.m)}</b><div class="mu">${tm(l.t)}</div></div>`).join('')}</div>`},
 team(){const lv=['none','view','full'],ln={none:'No access',view:'View only',full:'Full control'};return `<h2>Team & QR</h2><div class="card act"><input id="tn" placeholder="Member name"><div class="scr"><table style="width:100%;margin-top:8px">${SEC.filter(s=>s[0]!=='team').map(s=>`<tr><td>${s[1]}</td><td><select data-p="${s[0]}">${lv.map(x=>`<option value="${x}" ${x==='view'?'selected':''}>${ln[x]}</option>`).join('')}</select></td></tr>`).join('')}</table></div><button class="btn act" style="margin-top:8px" onclick="mkQR()">Generate QR (5 min)</button></div>
 ${S.team.map(m=>{const left=Math.max(0,Math.ceil((m.exp-Date.now())/1000));return `<div class="card"><div class="row" style="border:0;padding:0"><div class="av">${esc(m.n[0])}</div><div class="f1"><b>${esc(m.n)}</b><div class="mu">${m.used?'Logged in':left>0?'QR expires in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'QR expired'}</div></div><button class="btn er s act" onclick="rmT('${m.id}')">Remove</button></div>${m.used?'':`<div style="margin-top:8px"><span class="code">${m.id}</span><div class="qr" data-c="${m.id}" style="margin-top:8px"></div></div>`}</div>`}).join('')}`}};
 function login(){return `<h2>Team Login</h2><div class="card"><p class="mu">Paste the member code from the QR (live camera scan needs the Supabase backend).</p><input id="lc" placeholder="Member code"><button class="btn" style="margin-top:8px" onclick="doLogin()">Login</button></div>${sess.role==='team'?'<button class="btn g" onclick="logout()">Logout</button>':''}`}
-function siteView(){return `<main style="padding-top:8px"><div class="card row" style="padding:10px 14px"><div class="f1"><b>🌐 Live SOLVYAONE Main Site</b><div class="mu">https://solvyaone.online/</div></div><a class="btn s" href="/" target="_blank" style="text-decoration:none">Open Full ↗</a></div><iframe src="/" title="SOLVYAONE Main Site" style="width:100%;height:76vh;border:1px solid var(--bd);border-radius:18px;background:#FAF9F7"></iframe></main>`}
+function siteView(){return `<main style="padding-top:8px"><div class="card" style="padding:10px 12px"><div class="row" style="padding:0;border:0"><div class="f1"><b>🌐 Live Main Site Control</b><div class="mu">https://solvyaone.online/</div></div><button class="btn g s" onclick="view='site';mode='admin';render()">Edit Text</button><button class="btn g s" onclick="document.getElementById('msIf').src='/?t='+Date.now()">↻</button><a class="btn s" href="/" target="_blank" style="text-decoration:none">Open ↗</a></div></div><iframe id="msIf" src="/" title="SOLVYAONE Main Site" style="width:100%;height:74vh;border:1px solid var(--bd);border-radius:18px;background:#FAF9F7"></iframe></main>`}
 function pv(){const d=S.draft;['pt1','pt2','pt3'].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.textContent=[d.title,d.tag,d.body][i]})}
 function addU(){const n=(document.getElementById('nuName')?.value||'').trim().toLowerCase().replace(/[^a-z0-9_]/g,''),e=(document.getElementById('nuMail')?.value||'').trim();if(n.length<3){toast('Min 3 chars username');return}S.users.unshift({n,e:e||'added@solvyaone.online',ban:0});lg('Added user @'+n);save();render();toast('User added ✓')}
-function addP(){const n=(document.getElementById('plN')?.value||'').trim(),p=+(document.getElementById('plP')?.value||0),rz=(document.getElementById('plR')?.value||'').trim();if(!n){toast('Enter plan name');return}S.plans.push({n,p,u:0,payLink:rz,payOn:!!rz});lg('Added plan '+n);save();render();toast('Plan added ✓')}
+
+function admDark(){const r=document.documentElement;const nxt=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=nxt;try{localStorage.setItem('sv_adm_th',nxt)}catch(e){}}
+try{const t=localStorage.getItem('sv_adm_th');if(t)document.documentElement.dataset.theme=t}catch(e){}
+function setAppFont(fn){S.font=fn;document.body.style.fontFamily="'"+fn+"',Inter,sans-serif";lg('Font changed: '+fn);save();publish();toast('Font set to '+fn+' ✓');setTimeout(()=>location.reload(),600)}
+try{if(S.font)document.body.style.fontFamily="'"+S.font+"',Inter,sans-serif"}catch(e){}
+function warnU(u){S.warnings=S.warnings||[];S.warnings.unshift({u,t:Date.now()});lg('⚠️ Warned @'+u);save();toast('⚠️ Warning logged for @'+u)}
+function editP(i){const p=S.plans[i];if(!p)return;document.getElementById('plN').value=p.n||'';document.getElementById('plP').value=p.p||0;document.getElementById('plD').value=p.desc||'';document.getElementById('plR').value=p.payLink||'';S.plans.splice(i,1);toast('Edit fields above & click + Add Plan')}
+
+function addP(){const n=(document.getElementById('plN')?.value||'').trim(),p=+(document.getElementById('plP')?.value||0),dc=(document.getElementById('plD')?.value||'').trim(),rz=(document.getElementById('plR')?.value||'').trim();if(!n){toast('Enter plan name');return}S.plans.push({n,p,desc:dc,u:0,payLink:rz,payOn:!!rz});lg('Added plan '+n);save();render();toast('Plan added ✓')}
 function banByName(u){const x=S.users.find(k=>String(k.n).toLowerCase()===u.toLowerCase());if(x){x.ban=1}else{S.users.unshift({n:u,e:'flagged',ban:1})}lg('Banned @'+u+' for abuse');save();render();toast('🚫 Banned @'+u)}
 function delU(u){if(!confirm('Delete @'+u+' permanently?'))return;S.users=S.users.filter(x=>String(x.n).toLowerCase()!==u.toLowerCase());if(admTok)fetch('/api/admin/delete-user',{method:'POST',headers:{'Content-Type':'application/json','X-Solvya-Admin':admTok},body:JSON.stringify({username:u})}).catch(()=>{});lg('Deleted @'+u);save();render();toast('Deleted @'+u)}
 function ban(i){S.users[i].ban^=1;lg((S.users[i].ban?'Banned ':'Unbanned ')+S.users[i].n);save();render()}
@@ -208,7 +241,7 @@ document.body.classList.toggle('ro',can(view)==='view');
 document.getElementById('pub').style.display=can('site')==='full'?'':'none';
 app.innerHTML=`<main>${R[view]()}</main>`;buildMenu();
 document.querySelectorAll('.qr').forEach(e=>{try{if(window.QRCode)new QRCode(e,{text:e.dataset.c,width:120,height:120})}catch(x){}})}
-clock();setInterval(()=>{clock();cnt--;if(cnt<=0)syncNow();document.getElementById('tm').textContent='Sync '+cnt+'s'},1000);
+clock();setInterval(()=>{clock();cnt--;if(cnt<=0)syncNow();document.getElementById('tm').textContent=cnt+'s'},1000);
 window.addEventListener('storage',e=>{if(e.key===L&&mode==='site')render()});
 render();
 
@@ -259,8 +292,10 @@ window.doLogin = async function(code){
   }catch(e){ toast("Server error"); }
 };
 
+let lastSaveAt = 0;
 const _origSave = save;
 window.save = function(){
+  lastSaveAt = Date.now();
   _origSave();
   if(!admTok) return;
   const banned = (S.users||[]).filter(u=>u.ban).map(u=>String(u.n).toLowerCase());
@@ -270,12 +305,13 @@ window.save = function(){
     body: JSON.stringify({
       groups:S.groups, posts:S.posts, reports:S.reports, ai:S.ai,
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
-      sec:S.sec, money:S.money, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+      sec:S.sec, money:S.money, font:S.font, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
   }).catch(()=>{});
 };
 
 window.syncNow = async function(force){
+  if(!force && Date.now() - lastSaveAt < 4500){ cnt = 3; return; }
   if(admTok){
     try{
       const r = await fetch("/api/admin/state", {headers:{"X-Solvya-Admin":admTok}});
@@ -285,8 +321,8 @@ window.syncNow = async function(force){
       }
       if(r.ok){
         const st = await r.json();
-        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","log","team","spark"].forEach(k=>{
-          if(st[k] !== undefined) S[k] = st[k];
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","log","team","spark"].forEach(k=>{
+          if(st[k] !== undefined && st[k] !== null) S[k] = st[k];
         });
         if(st.live) sv(L, st.live);
         _origSave();

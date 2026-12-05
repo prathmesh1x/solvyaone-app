@@ -10,7 +10,7 @@
   if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 </script><meta charset="utf-8"><title>SOLVYAONE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Inter:wght@400;500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FAF9F7;--bg2:#F0EFEB;--card:#fff;--ink:#141413;--mut:#6b6a66;--line:#e3e1db;--acc:#D97757;--ok:#1f9d55;--bad:#d23c3c;--btn:#141413;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d1b;--bg2:#161614;--card:#262624;--ink:#f3f1ec;--mut:#a3a199;--line:#3a3935;--btn:#f3f1ec;--btnt:#141413;color-scheme:dark}}
@@ -186,7 +186,7 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 
 <!-- APP -->
 <section class="screen" id="app">
- <div class="apphead"><button class="circ" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg></button><span class="serif" style="font-size:22px;flex:1" id="vtitle"></span><button class="chip" id="gtop" hidden style="display:flex;align-items:center;gap:8px;margin-left:auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Chat with Group</button><button class="circ" id="xbtn" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div class="apphead"><button class="circ" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg></button><span class="serif" style="font-size:22px;flex:1" id="vtitle"></span><button class="chip" id="gtop" hidden style="display:flex;align-items:center;gap:8px;margin-left:auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Chat with Group</button><button class="circ" id="thIcon" aria-label="Theme" title="Dark / Light" style="width:36px;height:36px;font-size:15px">◐</button><button class="circ" id="xbtn" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <div class="sheet" id="sheet"></div>
 </section>
 <div class="drawer" id="drawer"><div class="dpanel">
@@ -300,9 +300,9 @@ function view(v){if(newView(v))return;
  else if(v==='settings'){s.innerHTML=`<div class="card row"><span>${me.email}</span><span class="badge">Free</span></div>
   <div class="card"><div class="row"><span>Username</span><b>@${me.username}</b></div><p class="small" style="text-align:left;margin:8px 0 0">solvyaone.com/@${me.username}</p></div>
   <div class="card"><span>Color mode</span><div class="seg"><button data-t="light">Light</button><button data-t="dark">Dark</button><button data-t="system">System</button></div></div>
-  <button class="out" id="so">Sign out</button>`;
+  <div class="card"><span>Chat &amp; App Font</span><div class="seg" id="fontSeg"><button data-f="Inter">Inter</button><button data-f="Newsreader">Newsreader</button><button data-f="Poppins">Poppins</button></div></div><button class="out" id="so">Sign out</button>`;
   const mark=()=>$$('.seg button').forEach(b=>b.classList.toggle('sel',b.dataset.t===mem.theme));mark();
-  $$('.seg button').forEach(b=>b.onclick=()=>{mem.theme=b.dataset.t;const r=document.documentElement;mem.theme==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',mem.theme);mark()});
+  $$('.seg button[data-t]').forEach(b=>b.onclick=()=>{mem.theme=b.dataset.t;const r=document.documentElement;mem.theme==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',mem.theme);try{localStorage.setItem('sv_theme',mem.theme)}catch(e){}mark()});const curF=localStorage.getItem('sv_font')||'Inter';$$('#fontSeg button').forEach(b=>{b.classList.toggle('sel',b.dataset.f===curF);b.onclick=()=>{try{localStorage.setItem('sv_font',b.dataset.f)}catch(e){}location.reload()}});
   $('#so').onclick=()=>{mem.session=null;store.set('sv_session',null);me=null;curView='home';$('#email').value='';route()}}
 }
 let chat=[],gtab='chat',stream=null;
@@ -504,7 +504,17 @@ route();
       if(!r.ok) return;
       const d = await r.json();
       if(d.supabaseUrl) sbUrl = d.supabaseUrl;
-      if(d.live) localStorage.setItem("sv_live", JSON.stringify(d.live));
+      if(d.font){
+        const prevF=localStorage.getItem("sv_srv_font");
+        if(prevF && prevF!==d.font){ localStorage.setItem("sv_srv_font",d.font); localStorage.setItem("sv_font",d.font); location.reload(); return; }
+        localStorage.setItem("sv_srv_font",d.font);
+      }
+      if(d.live){
+        localStorage.setItem("sv_live", JSON.stringify(d.live));
+        const lh=document.querySelector("#login h1"); if(lh && d.live.title) lh.innerHTML=d.live.title.replace(/\n/g,"<br>");
+        const pb=document.querySelector(".plan"); if(pb && d.live.tag) pb.innerHTML=d.live.tag;
+        const ft=document.querySelectorAll(".small"); ft.forEach(el=>{if(el.textContent.includes("Founder")&&d.live.footer)el.textContent=d.live.footer});
+      }
       if(Array.isArray(d.groups) && d.groups.length){
         localStorage.setItem("sv_groups", JSON.stringify(d.groups));
       }
@@ -554,6 +564,27 @@ route();
         const le = document.getElementById("lerr");
         if(le) le.textContent = "Server se connect nahi hua — email se try karein.";
       }
+    };
+  }
+})();
+</script>
+
+
+<script>
+(function(){
+  try{
+    const th=localStorage.getItem("sv_theme");
+    if(th==="dark"||th==="light")document.documentElement.setAttribute("data-theme",th);
+    const fn=localStorage.getItem("sv_font");
+    if(fn)document.body.style.fontFamily="'"+fn+"',Inter,system-ui,sans-serif";
+  }catch(e){}
+  const tb=document.getElementById("thIcon");
+  if(tb){
+    tb.onclick=function(){
+      const r=document.documentElement,isD=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
+      const nxt=isD?"light":"dark";
+      r.setAttribute("data-theme",nxt);
+      try{localStorage.setItem("sv_theme",nxt)}catch(e){}
     };
   }
 })();
