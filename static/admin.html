@@ -74,6 +74,7 @@ ai:{model:'Balanced',temp:50,len:'Medium',lang:'Auto',prompt:'',mod:1,sum:1,chat
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
 ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],
 sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},
+group_features:[{id:'chat',on:true,title:'Chat',desc:'Real-time chat with @username',icon:'💬'},{id:'voice',on:true,title:'Voice Call',desc:'Group audio room (max 10)',icon:'📞'},{id:'video',on:true,title:'Video Call',desc:'Group video session (max 10)',icon:'📹'},{id:'study',on:true,title:'Study Room',desc:'Questions & notes',icon:'📚'},{id:'ai',on:true,title:'AI Assistant',desc:'Solvya AI helper',icon:'✨'},{id:'events',on:true,title:'Events',desc:'Schedules & meetups',icon:'📅'}],
 tutorial:{enabled:true,default_lang:'en',title:'How to Use SOLVYAONE',subtitle:'Step-by-step guide in English & all Indian languages',steps:[{id:'qr',on:true,title:'Join Group via QR or Link'},{id:'chat',on:true,title:'Group Chat & @username'},{id:'voice_msg',on:true,title:'Record & Send Voice Note'},{id:'voice_call',on:true,title:'Voice Call in Group'},{id:'video_call',on:true,title:'Video Call in Group'},{id:'owner',on:true,title:'Owner & Admin Controls'}]},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
 let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
 try{sess=JSON.parse(sessionStorage.getItem('sv_sess'))}catch(e){}
@@ -130,6 +131,11 @@ groups(){
   const cats=['🎓 Student Groups','🏘 Society Groups','🌍 Public Communities'];
   const cols=['#5b5bf0','#ec4899','#0ea5a4','#f59e0b'];
   return `<h2>Chat with Group &amp; Moderation (${S.groups.length})</h2>
+  <div class="card">
+    <div class="row" style="padding:0 0 8px;border:0"><b>⚙️ Group Features Control</b><button class="btn g s act" onclick="restoreDefaultFeatures()">↻ Restore 6 Features</button></div>
+    <div class="mu" style="margin-bottom:6px">Control which tabs/cards appear inside Groups on Main Site</div>
+    ${(S.group_features||[]).map((f,fi)=>`<div class="row"><span class="f1">${f.icon||''} <b>${esc(f.title)}</b></span>${tg(f.on!==false,`S.group_features[${fi}].on=!(S.group_features[${fi}].on!==false);save();render()`)} <button class="btn er s act" style="margin-left:6px" onclick="S.group_features.splice(${fi},1);save();render()">✕</button></div>`).join('')||'<div class="mu">No features active — tap Restore 6 Features.</div>'}
+  </div>
   <div class="card" style="background:rgba(18,164,107,.1);border-color:rgba(18,164,107,.3)"><b>🛡️ Strict Abuse Filter: ACTIVE</b><div class="mu">All abusive words in English/Hindi/Hinglish are automatically blocked &amp; logged in Reports.</div></div>
   <div class="card act">
     <b>+ Add New Group</b>
@@ -228,6 +234,10 @@ function addP(){const n=(document.getElementById('plN')?.value||'').trim(),p=+(d
 function banByName(u){const x=S.users.find(k=>String(k.n).toLowerCase()===u.toLowerCase());if(x){x.ban=1}else{S.users.unshift({n:u,e:'flagged',ban:1})}lg('Banned @'+u+' for abuse');save();render();toast('🚫 Banned @'+u)}
 function delU(u){if(!confirm('Delete @'+u+' permanently?'))return;S.users=S.users.filter(x=>String(x.n).toLowerCase()!==u.toLowerCase());if(admTok)fetch('/api/admin/delete-user',{method:'POST',headers:{'Content-Type':'application/json','X-Solvya-Admin':admTok},body:JSON.stringify({username:u})}).catch(()=>{});lg('Deleted @'+u);save();render();toast('Deleted @'+u)}
 function ban(i){S.users[i].ban^=1;lg((S.users[i].ban?'Banned ':'Unbanned ')+S.users[i].n);save();render()}
+function restoreDefaultFeatures(){
+  S.group_features=JSON.parse(JSON.stringify(def.group_features));
+  lg('Restored 6 group features');save();render();toast('Restored 6 features ✓');
+}
 function restoreDefaultGroups(){
   const dflt=[
     {id:"g1",cat:0,name:"Engineering & Coding",desc:"DSA, projects, placements & doubts",priv:false,code:"ENG2026A",owner:"solvyaone",members:["solvyaone"],reqs:[],msgs:[],events:[],qs:[]},
@@ -343,7 +353,7 @@ window.save = function(){
     body: JSON.stringify({
       groups:S.groups, groups_seeded:true, posts:S.posts, reports:S.reports, ai:S.ai,
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
-      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, group_features:S.group_features, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
   }).then(r=>{
     lastSaveAt = Date.now();
@@ -363,7 +373,7 @@ window.syncNow = async function(force){
       }
       if(r.ok && (force || (!isSaving && Date.now() - lastSaveAt >= 8000))){
         const st = await r.json();
-        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","warnings","log","team","spark"].forEach(k=>{
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","group_features","warnings","log","team","spark"].forEach(k=>{
           
           if(st[k] !== undefined && st[k] !== null) S[k] = st[k];
         });

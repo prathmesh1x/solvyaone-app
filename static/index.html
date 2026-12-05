@@ -171,6 +171,14 @@ html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
 .card.row{gap:10px}
 .card.row>b,.card.row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+
+.qr-anim{display:inline-block;background:#fff;padding:12px;border-radius:18px;margin:10px auto;border:2px solid rgba(217,119,87,.45);box-shadow:0 8px 24px rgba(217,119,87,.18);animation:qrGlow 2.4s ease-in-out infinite}
+@keyframes qrGlow{0%,100%{box-shadow:0 8px 22px rgba(217,119,87,.16)}50%{box-shadow:0 10px 30px rgba(217,119,87,.38)}}
+.gtop-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.gbanner.compact{margin-bottom:8px;padding:12px 14px;border-radius:18px;justify-content:space-between}
+.g-msgs-big{min-height:46vh;max-height:58vh;overflow-y:auto;padding-right:2px}
+.typing-bar{font-size:12px;color:var(--acc);font-weight:600;padding:4px 8px;min-height:20px}
+
 </style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head><body>
 
@@ -428,7 +436,7 @@ function newView(v){
  stopMedia();$('#app').classList.toggle('home',v==='home'||v==='chat');
  const s=$('#sheet'),t=$('#vtitle');
  if(v==='home'){chat=[];curView=v;t.textContent='';
-  s.innerHTML=`<div class="center"><svg class="spin" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><div class="brand serif" aria-label="SOLVYAONE">${[...'SOLVYAONE'].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${c}</span>`).join('')}</div><h1 class="serif" style="font-size:25px">${greet()}, how are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div id="annbox" style="width:100%;display:flex;flex-direction:column;gap:8px"></div></div>${composer('Type or hold to talk')}<p class="small" style="font-size:12px;margin:10px 0 0">Founder &amp; Developed by Prathmesh Chindhe</p>`;
+  s.innerHTML=`<div class="center"><svg class="spin" viewBox="0 0 48 48" style="width:56px;height:56px">${star}</svg><div class="brand serif" aria-label="SOLVYAONE">${[...'SOLVYAONE'].map((c,i)=>`<span style="animation-delay:${300+i*80}ms">${c}</span>`).join('')}</div><h1 class="serif" style="font-size:25px">${greet()}, how are things?</h1><div class="plan">Free plan · <b>Upgrade</b></div><div id="annbox" style="width:100%;display:flex;flex-direction:column;gap:8px"></div></div><p class="small" style="font-size:12px;margin:0 0 8px">Founder &amp; Developed by Prathmesh Chindhe</p>${composer('Type or hold to talk')}`;
   applyLiveToDom();bindComposer();drawAnn();
   const pb=$('.plan');if(pb)pb.onclick=openPlansModal;
   return true}
@@ -497,29 +505,55 @@ function catView(i){
  $('#gc').onclick=()=>{const n=$('#gn').value.trim();if(n.length<3)return;const g={id:'g'+Date.now(),cat:i,name:n,desc:$('#gd').value.trim(),priv:$('#gp').value==='1',code:Math.random().toString(36).slice(2,10),owner:me.username,members:[me.username],reqs:[],msgs:[],events:[],qs:[]};gsave(gload().concat(g));inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview')};
  $$('#sheet [data-o]').forEach(b=>b.onclick=()=>{const g=gget(b.dataset.o);if(g.members.includes(me.username)){gtab='overview';return groupView(g.id,'overview')}
   if(g.priv){if(!g.reqs.includes(me.username))gupd(g.id,x=>x.reqs.push(me.username));catView(i)}else{gupd(g.id,x=>x.members.push(me.username));gtab='overview';groupView(g.id,'overview')}})}
-let gSharedMap={};
+let gSharedMap={},rejectedCalls={};
 function groupView(id,tab){
  stopMedia();if(tab)gtab=tab;else if(!gtab)gtab='overview';
  const g=gget(id);if(!g)return view('groups');
  const own=g.owner===me.username,isMem=(g.members||[]).includes(me.username),s=$('#sheet');$('#vtitle').textContent=g.name;
  const unlocked=(g.members||[]).length>=2;
- const T=[['overview','Overview'],['chat','Chat'],['voice','Voice Call'],['video','Video Call'],['study','Study Room'],['ai','AI Assistant'],['members','Members'],['events','Events']];
- const lockedT=['chat','voice','video','study','ai','events'];
+ const cfgFeats=store.get('sv_group_features')||[
+  {id:'chat',on:true,title:'Chat',desc:'Real-time chat with @username',icon:'💬'},
+  {id:'voice',on:true,title:'Voice Call',desc:'Group audio room (max 10)',icon:'📞'},
+  {id:'video',on:true,title:'Video Call',desc:'Group video session (max 10)',icon:'📹'},
+  {id:'study',on:true,title:'Study Room',desc:'Questions & notes',icon:'📚'},
+  {id:'ai',on:true,title:'AI Assistant',desc:'Solvya AI helper',icon:'✨'},
+  {id:'events',on:true,title:'Events',desc:'Schedules & meetups',icon:'📅'}
+ ];
+ const activeFeats=cfgFeats.filter(f=>f.on!==false);
+ const T=[['overview','Overview']].concat(activeFeats.map(f=>[f.id,f.title])).concat([['members','Members']]);
+ const lockedT=activeFeats.map(f=>f.id);
+ if(!T.some(x=>x[0]===gtab))gtab='overview';
  const link='https://solvyaone.online/group/'+(g.code||g.id);
- const qr='https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data='+encodeURIComponent(link);
- const catNames=['Student','Society','Public'];
- const catLbl=catNames[g.cat||0]||'Community';
+ const qr='https://api.qrserver.com/v1/create-qr-code/?size=512x512&margin=12&ecc=M&data='+encodeURIComponent(link);
+ const catLbl=GC[g.cat||0]||'Community';
  let b='';
-
  if(gtab==='overview'){
-  const shared=!!gSharedMap[g.id]||unlocked;
-  const stDone=[true,shared,unlocked,unlocked],curSt=!shared&&!unlocked?1:(!unlocked?2:3);
-  const stNames=['Create group','Share QR / link','Member joins','Group unlocked'];
-  b+=`<div class="card"><b>About</b><p class="small" style="text-align:left;margin:6px 0 0">${esc(g.desc||'A SOLVYAONE community group.')}</p></div>`;
+  const shared=!!gSharedMap[id]||unlocked;
+  const stCls=i=>unlocked?'done':(i===0?'done':(i===1?(shared?'done':'cur'):(i===2?(shared?'cur':''):'')));
+  const stTxt=(i,n)=>stCls(i)==='done'?'✓':n;
+  b=`<div class="card"><b>About</b><p class="small" style="text-align:left;margin:6px 0 0">${esc(g.desc||'A SOLVYAONE community group.')}</p></div>`;
   if(isMem){
-   b+=`<div class="card"><b>Setup progress</b><div class="steps4">${stNames.map((n,i)=>`<div class="st4 ${stDone[i]?'done':(i===curSt?'cur':'')}"><i>${stDone[i]?'✓':(i+1)}</i><span>${n}</span></div>`).join('')}</div></div>`;
-   b+=unlocked?`<div class="sbox ok">🎉 Group unlocked. Chat, calls, Study Room, AI and Events are open.</div>`:(shared?`<div class="sbox">Step 3: ask someone to scan your QR or open the link (or test below).</div>`:`<div class="sbox">Step 2: share this QR or link so people can join.</div>`);
-   b+=`<div class="card" id="invCard" style="text-align:center"><b>Invite to ${esc(g.name)}</b><div style="background:#fff;padding:10px;border-radius:14px;display:inline-block;margin:10px 0;border:1px solid var(--line)"><img src="${qr}" width="150" height="150" alt="QR"></div><div class="small" style="background:var(--bg2);padding:8px 10px;border-radius:10px;word-break:break-all;margin-bottom:10px">${link}</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><button class="chip" id="cl">Copy link</button><button class="chip" id="waSh">WhatsApp share</button>${own?'<button class="chip" id="rgBtn">Regenerate</button>':''}</div><p class="small" style="margin:10px 0 0">${g.priv?'Private: every join needs your approval.':'Public: anyone with the link can join.'}</p></div>`;
+   b+=`<div class="card"><b>Setup progress</b><div class="steps4">
+    <div class="st4 ${stCls(0)}"><i>${stTxt(0,1)}</i>Create group</div>
+    <div class="st4 ${stCls(1)}"><i>${stTxt(1,2)}</i>Share QR / link</div>
+    <div class="st4 ${stCls(2)}"><i>${stTxt(2,3)}</i>Member joins</div>
+    <div class="st4 ${stCls(3)}"><i>${stTxt(3,4)}</i>Group unlocked</div>
+   </div></div>`;
+   b+=unlocked?`<div class="sbox ok">🎉 Group unlocked. Features are open!</div>`:(shared?`<div class="sbox">Step 3: ask someone to scan your QR or open the link.</div>`:`<div class="sbox">Step 2: share this QR or link so people can join.</div>`);
+   const joinedMems=(g.members||[]).filter(u=>u!==g.owner);
+   b+=`<div class="card" id="invCard" style="text-align:center">
+    <div style="font-weight:700;font-size:15.5px;margin-bottom:4px">Invite to ${esc(g.name)}</div>
+    <div class="qr-anim"><img id="invQrImg" src="${qr}" width="170" height="170" alt="QR" style="display:block;border-radius:8px"></div>
+    <div class="small" style="background:var(--bg2);padding:8px 10px;border-radius:10px;word-break:break-all;margin-bottom:10px">${link}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+     <button class="chip" id="cl">🔗 Copy link</button>
+     <button class="chip" id="dlQr">⬇ Download QR</button>
+     <button class="chip" id="waSh">WhatsApp share</button>
+     ${own?'<button class="chip" id="rgBtn">Regenerate</button>':''}
+    </div>
+    <p class="small" style="margin:10px 0 0">${g.priv?'Private: every join needs your approval.':'Public: anyone with the link can join.'}</p>
+    ${joinedMems.length?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);text-align:left"><b style="font-size:12.5px">Joined via QR / Link (${joinedMems.length})</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${joinedMems.map(u=>`<span class="chip" style="padding:4px 9px;font-size:12px">@${esc(u)}</span>`).join('')}</div></div>`:''}
+   </div>`;
    b+=`<div class="card"><b>What a scanner sees</b><div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg2);border-radius:14px;margin:8px 0"><div class="gav" style="width:40px;height:40px;font-size:18px;background:var(--acc);color:#fff">${esc(g.name[0])}</div><div><b>${esc(g.name)}</b><div class="small" style="text-align:left">${catLbl} · ${g.priv?'🔒 Private':'🌐 Public'} · 👥 ${(g.members||[]).length}</div></div></div><input class="ta" id="scanTestUn" placeholder="Test @username (e.g. kavya_01)" style="margin:6px 0"><button class="pill" id="scanTestBtn" style="height:44px;font-size:14px">${g.priv?'Request to join':'Join group'}</button></div>`;
    if(g.priv&&own){
     b+=`<div class="card"><b>Join requests (${(g.reqs||[]).length})</b>${(g.reqs||[]).length?g.reqs.map(u=>`<div class="row" style="margin-top:10px"><span>@${esc(u)}</span><span><button class="chip" data-ok="${esc(u)}">Approve</button> <button class="chip" data-no="${esc(u)}">Reject</button></span></div>`).join(''):'<p class="small" style="text-align:left;margin:6px 0 0">No pending requests.</p>'}</div>`;
@@ -529,32 +563,54 @@ function groupView(id,tab){
     if((g.events||[]).length)b+=`<div class="card"><b>📅 Next event</b><p class="small" style="text-align:left;margin:6px 0 0">${esc(g.events[0].t)} · ${esc(g.events[0].d)}</p></div>`;
    }
   }
-  const feats=[['💬','chat','Chat','Real-time chat with @username'],['📞','voice','Voice Call','Group audio room'],['📹','video','Video Call','Group video session'],['📚','study','Study Room','Questions & notes'],['✨','ai','AI Assistant','Solvya AI helper'],['📅','events','Events','Schedules & meetups']];
-  b+=`<div class="fgrid">${feats.map(f=>`<div class="fcard ${unlocked?'':'locked'}" data-fg="${f[1]}"><span class="lk">${unlocked?'':'🔒'}</span><div style="font-size:20px;margin-bottom:4px">${f[0]}</div><b>${f[2]}</b><div class="small" style="text-align:left;margin-top:2px">${f[3]}</div></div>`).join('')}</div>`;
+  if(activeFeats.length){
+   b+=`<div class="fgrid">${activeFeats.map(f=>`<div class="fcard ${unlocked?'':'locked'}" data-fg="${f.id}"><span class="lk">${unlocked?'':'🔒'}</span><div style="font-size:20px;margin-bottom:4px">${f.icon||'✨'}</div><b>${esc(f.title)}</b><div class="small" style="text-align:left;margin-top:2px">${esc(f.desc||'')}</div></div>`).join('')}</div>`;
+  }
   b+=`<div class="card"><b>Roles</b><div class="row" style="padding:8px 0"><b>Admin</b><span class="small">Full control, invite link, QR, remove members</span></div><div class="row" style="padding:8px 0"><b>Moderator</b><span class="small">Announcements, polls, approvals</span></div><div class="row" style="padding:8px 0;border:0"><b>Member</b><span class="small">Chat, calls, study room, AI</span></div></div>`;
  } else if(lockedT.includes(gtab)&&!unlocked){
   b=`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:30px;margin-bottom:8px">🔒</div><b>Locked for now</b><p class="small" style="margin-top:6px">Unlocks after the first member joins through your QR or link.</p><button class="pill" id="goOv" style="height:44px;margin-top:10px">← Back to Overview</button></div>`;
  } else if(gtab==='chat'){
-  b=`<div class="msgs" id="gmsgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
+  b=`<div class="msgs g-msgs-big" id="gmsgs">${(g.msgs||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div>
+  <div class="typing-bar" id="gTyping"></div>
+  <div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
  } else if(gtab==='voice'||gtab==='video'){
   const vd=gtab==='video';
-  b=`<div class="card" style="text-align:center">
-   <div id="callBadge" class="small" style="margin-bottom:10px;font-weight:600;color:var(--acc)">Ready for group ${vd?'video':'voice'} call</div>
+  const callLink=link+'?call='+(vd?'video':'voice');
+  const callQr='https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data='+encodeURIComponent(callLink);
+  b=`<div id="ringBox"></div>
+  <div class="card" style="text-align:center">
+   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+    <span id="callBadge" class="small" style="font-weight:700;color:var(--acc);text-align:left">Ready · ${vd?'Video':'Voice'} Room</span>
+    <span class="chip" id="callCount" style="padding:4px 9px;font-size:11.5px">0 / 10 joined</span>
+   </div>
    <div style="position:relative;display:${vd?'block':'none'};margin-bottom:10px">
-    <video id="rv" autoplay playsinline style="width:100%;max-height:280px;border-radius:16px;background:#141413;object-fit:cover"></video>
-    <video id="lv" autoplay muted playsinline style="width:96px;height:128px;border-radius:12px;position:absolute;right:10px;bottom:10px;border:2px solid #fff;background:#222;object-fit:cover"></video>
+    <video id="rv" autoplay playsinline style="width:100%;max-height:260px;border-radius:16px;background:#141413;object-fit:cover"></video>
+    <video id="lv" autoplay muted playsinline style="width:92px;height:122px;border-radius:12px;position:absolute;right:10px;bottom:10px;border:2px solid #fff;background:#222;object-fit:cover"></video>
    </div>
    <audio id="ra" autoplay ${vd?'hidden':''}></audio>
-   <div id="vAv" style="display:${vd?'none':'flex'};justify-content:center;gap:14px;padding:18px 0">
-    <div style="width:68px;height:68px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 26px Newsreader,Georgia,serif">${esc((me.username||'U')[0].toUpperCase())}</div>
+   <div id="vAv" style="display:${vd?'none':'flex'};justify-content:center;gap:10px;padding:12px 0;flex-wrap:wrap">
+    <div style="width:60px;height:60px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 22px Newsreader,Georgia,serif">${esc((me.username||'U')[0].toUpperCase())}</div>
    </div>
    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px">
-    <button class="pill" id="cs" style="height:46px;padding:0 18px">📞 Start ${vd?'Video':'Voice'} Call</button>
+    <button class="pill" id="cs" style="height:46px;padding:0 18px">${vd?'📹 Join Video Call':'📞 Join Voice Call'}</button>
     <button class="chip" id="cm" hidden>🎙 Mute</button>
     ${vd?'<button class="chip" id="ccam" hidden>📷 Cam Off</button><button class="chip" id="cflip" hidden>🔄 Flip</button>':''}
     <button class="chip" id="cend" style="background:#c43b3b;color:#fff;border-color:#c43b3b" hidden>End Call</button>
    </div>
-   <p class="small" id="cn" style="margin-top:10px">Other members of <b>${esc(g.name)}</b> opening this tab will connect live.</p>
+   <p class="small" id="cn" style="margin-top:8px">Max 10 members · Tap Join to ring &amp; connect with group members.</p>
+   <div id="callParts" style="margin-top:10px;text-align:left"></div>
+  </div>
+  <div class="card" style="text-align:center">
+   <b>Share &amp; Scan to Join ${vd?'Video':'Voice'} Call</b>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0">
+    <button class="chip" id="cpCallLnk">🔗 Copy Call Link</button>
+    <button class="chip" id="togCallQr">▦ Call QR</button>
+    <button class="qr-scan-btn" id="scanCallQr" style="padding:7px 12px;font-size:12px">📷 Scan / Upload QR</button>
+   </div>
+   <div id="callQrBox" style="display:none;margin-top:8px">
+    <div class="qr-anim" style="padding:10px"><img src="${callQr}" width="150" height="150" alt="Call QR" style="display:block"></div>
+    <div class="small" style="word-break:break-all">${callLink}</div>
+   </div>
   </div>`;
  } else if(gtab==='study'){
   b=`<div class="card"><select class="ta" id="sk"><option>Question</option><option>Problem</option><option>Solution</option></select><textarea class="ta" id="st" rows="2" placeholder="Write here"></textarea><button class="pill" id="sp" style="height:48px">Post</button></div>${(g.qs||[]).map(q=>`<div class="gm" style="margin-bottom:10px"><b>${esc(q.k)} · @${esc(q.u)}</b><div>${esc(q.t)}</div></div>`).join('')}`;
@@ -567,12 +623,24 @@ function groupView(id,tab){
  }
 
  s.innerHTML=`
-  <button class="chip" id="bk" style="align-self:flex-start;margin-bottom:10px">← All groups</button>
-  <div class="gbanner"><div class="gav">${esc(g.name[0])}</div><div><div class="serif" style="font-size:22px;line-height:1.15">${esc(g.name)}</div><div style="font-size:12px;margin-top:4px">${catLbl} · ${g.priv?'🔒 Private':'🌐 Public'} · 👥 ${(g.members||[]).length} · 🟢 ${Math.max(1,(g.members||[]).length)} online</div></div></div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px">${isMem?`<button class="chip" id="topInv">🔗 Invite link</button><button class="chip" id="topQr">▦ QR code</button><button class="chip" id="topLv">Leave</button>`:`<button class="pill" id="topJoin" style="height:40px;font-size:13.5px">${g.priv?'Request to join':'Join group'}</button>`}</div>
+  <div class="gbanner compact">
+   <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+    <div class="gav" style="width:42px;height:42px;font-size:20px;border-radius:12px">${esc(g.name[0])}</div>
+    <div style="min-width:0">
+     <div class="serif" style="font-size:19px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</div>
+     <div style="font-size:11.5px;margin-top:2px">${catLbl} · ${g.priv?'🔒 Private':'🌐 Public'} · 👥 ${(g.members||[]).length} · 🟢 ${Math.max(1,(g.members||[]).length)} online</div>
+    </div>
+   </div>
+   <div style="display:flex;gap:6px;align-items:center;flex:none">
+    <button class="circ" id="gThBtn" aria-label="Theme" style="width:34px;height:34px;font-size:14px;background:rgba(255,255,255,.78);color:#141413">◐</button>
+    <button class="circ" id="bk" aria-label="Back" style="width:34px;height:34px;font-size:14px;background:rgba(255,255,255,.92);color:#141413;font-weight:700">✕</button>
+   </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">${isMem?`<button class="chip" id="topInv" style="padding:6px 11px;font-size:12.5px">🔗 Invite link</button><button class="chip" id="topQr" style="padding:6px 11px;font-size:12.5px">▦ QR code</button><button class="chip" id="topLv" style="padding:6px 11px;font-size:12.5px">Leave</button>`:`<button class="pill" id="topJoin" style="height:38px;font-size:13px">${g.priv?'Request to join':'Join group'}</button>`}</div>
   <div class="tabs">${T.map(x=>`<button data-t="${x[0]}" class="${x[0]===gtab?'sel':''}">${x[1]}</button>`).join('')}</div>${b}`;
 
  $('#bk').onclick=()=>view('groups');
+ if($('#gThBtn'))$('#gThBtn').onclick=()=>$('#thIcon')&&$('#thIcon').click();
  if($('#goOv'))$('#goOv').onclick=()=>groupView(id,'overview');
  if($('#topInv'))$('#topInv').onclick=()=>{gSharedMap[id]=1;try{navigator.clipboard.writeText(link)}catch(e){}$('#topInv').textContent='Copied ✓';groupView(id,'overview')};
  if($('#topQr'))$('#topQr').onclick=()=>{gtab='overview';groupView(id,'overview');setTimeout(()=>$('#invCard')&&$('#invCard').scrollIntoView({behavior:'smooth'}),80)};
@@ -581,6 +649,9 @@ function groupView(id,tab){
   try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,from_scanner:true})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}}catch(e){}
  };
  if($('#cl'))$('#cl').onclick=()=>{gSharedMap[id]=1;try{navigator.clipboard.writeText(link)}catch(e){}$('#cl').textContent='Copied ✓';groupView(id,'overview')};
+ if($('#dlQr'))$('#dlQr').onclick=async()=>{
+  try{const res=await fetch(qr);const blob=await res.blob();const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=(g.name||'group').replace(/[^a-z0-9]/gi,'_')+'_QR.png';a.click();URL.revokeObjectURL(u)}catch(e){window.open(qr,'_blank')}
+ };
  if($('#waSh'))$('#waSh').onclick=()=>{gSharedMap[id]=1;window.open('https://wa.me/?text='+encodeURIComponent('Join '+g.name+' on SOLVYAONE: '+link),'_blank');groupView(id,'overview')};
  if($('#rgBtn'))$('#rgBtn').onclick=async()=>{
   try{const r=await fetch('/api/groups/regen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}}catch(e){}
@@ -592,7 +663,17 @@ function groupView(id,tab){
  };
  $$('.fcard').forEach(el=>el.onclick=()=>{const fg=el.dataset.fg;if(!unlocked){alert('🔒 Locked: unlocks after the first member joins via QR or link');return}groupView(id,fg)});
  $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
- const gi=$('#gi');if(gi){drawAttBar('#gattbar');const gm=$('#gattmenu');if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};$$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});const renderMsgsHtml=ms=>(ms||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
+
+ const gi=$('#gi');
+ if(gi){
+  setTimeout(()=>{if($('#gmsgs'))$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight},40);
+  drawAttBar('#gattbar');const gm=$('#gattmenu');
+  if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};
+  $$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});
+  ['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});
+  let lastTyp=0;
+  gi.oninput=()=>{if(Date.now()-lastTyp>1800){lastTyp=Date.now();fetch('/api/groups/typing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username})}).catch(()=>{})}};
+  const renderMsgsHtml=ms=>(ms||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
   const f=async()=>{
    const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;
    if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}
@@ -604,11 +685,49 @@ function groupView(id,tab){
     if(d.group){gupd(id,x=>Object.assign(x,d.group));if($('#gmsgs')){$('#gmsgs').innerHTML=renderMsgsHtml(d.group.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}return}
    }catch(e){}
    gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat');
-  };$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
+  };
+  $('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()};
+ }
+
+ if(gtab==='chat'||gtab==='overview'){
+  gChatTimer=setInterval(async()=>{
+   try{
+    const r=await fetch('/api/groups/'+encodeURIComponent(id));if(!r.ok)return;const d=await r.json();if(!d.group)return;
+    const prev=gget(id);const pm=(prev&&prev.msgs||[]).length,nm=(d.group.msgs||[]).length;
+    gupd(id,x=>Object.assign(x,d.group));
+    if(gtab==='chat'){
+     if($('#gTyping')){
+      const ty=(d.typing||[]).filter(u=>u.toLowerCase()!==me.username.toLowerCase());
+      $('#gTyping').textContent=ty.length?(ty.map(u=>'@'+u).join(', ')+' is typing…'):'';
+     }
+     if($('#gmsgs')&&nm!==pm){
+      $('#gmsgs').innerHTML=(d.group.msgs||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
+      $('#gmsgs').scrollTop=$('#gmsgs').scrollHeight;
+     }
+    }else if(gtab==='overview'&&prev&&(prev.members||[]).length!==(d.group.members||[]).length){
+     groupView(id,'overview');
+    }
+   }catch(e){}
+  },900);
+ }
+
  if($('#cs')){
   const vd=gtab==='video';let facing='user';
+  const callLink=link+'?call='+(vd?'video':'voice');
+  if($('#cpCallLnk'))$('#cpCallLnk').onclick=()=>{try{navigator.clipboard.writeText(callLink)}catch(e){}$('#cpCallLnk').textContent='Copied ✓'};
+  if($('#togCallQr'))$('#togCallQr').onclick=()=>{const bx=$('#callQrBox');if(bx)bx.style.display=bx.style.display==='none'?'block':'none'};
+  if($('#scanCallQr'))$('#scanCallQr').onclick=openQrScannerModal;
+
   const sendSig=(to,type,payload)=>fetch('/api/rtc/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,from:me.username,to,type,payload})}).catch(()=>{});
   const iceQ={};
+  const renderCallParticipants=(peers)=>{
+   const all=[me.username].concat(peers||[]).filter((v,i,a)=>a.indexOf(v)===i);
+   if($('#callCount'))$('#callCount').textContent=all.length+' / 10 joined';
+   if($('#callParts')){
+    $('#callParts').innerHTML=`<b style="font-size:12.5px">In Call (${all.length}/10)</b>`+all.map(u=>`<div class="row" style="padding:7px 0"><span>🟢 @${esc(u)}${u===g.owner?' · Host':''}</span>${own&&u!==me.username?`<button class="del" data-kick="${esc(u)}">Remove</button>`:''}</div>`).join('');
+    $$('[data-kick]').forEach(b=>b.onclick=()=>{sendSig(b.dataset.kick,'kick',{});b.parentElement.remove()});
+   }
+  };
   const makePeer=(peer,initiator)=>{
    if(rtcPeers[peer])return rtcPeers[peer];
    const pc=new RTCPeerConnection({
@@ -628,7 +747,7 @@ function groupView(id,tab){
     const st=pc.iceConnectionState;
     if(st==='connected'||st==='completed')$('#callBadge').textContent='🟢 Connected with @'+peer;
     else if(st==='checking')$('#callBadge').textContent='🟡 Connecting with @'+peer+'…';
-    else if(st==='failed')$('#callBadge').textContent='🔴 Network blocked (strict NAT) — tap End & retry';
+    else if(st==='failed')$('#callBadge').textContent='🔴 Network blocked — tap End & retry';
    };
    pc.ontrack=e=>{
     const ms=e.streams[0];
@@ -641,28 +760,47 @@ function groupView(id,tab){
    }
    return pc;
   };
-  const flushIce=async(peer,pc)=>{
-   for(const c of (iceQ[peer]||[])){try{await pc.addIceCandidate(new RTCIceCandidate(c))}catch(e){}}
-   iceQ[peer]=[];
+  const flushIce=async(peer,pc)=>{for(const c of (iceQ[peer]||[])){try{await pc.addIceCandidate(new RTCIceCandidate(c))}catch(e){}}iceQ[peer]=[]};
+
+  // Poll for incoming calls even before clicking Join
+  let inCall=false;
+  const checkIncoming=async()=>{
+   try{
+    const r=await fetch('/api/groups/'+encodeURIComponent(id));if(!r.ok)return;const d=await r.json();
+    const cps=(d.call_peers||[]).filter(u=>u.toLowerCase()!==me.username.toLowerCase());
+    if($('#callCount')&&!inCall)$('#callCount').textContent=cps.length+' / 10 in call';
+    if(!inCall&&cps.length&&$('#ringBox')&&!rejectedCalls[id]){
+     $('#ringBox').innerHTML=`<div class="card" style="border:2px solid var(--acc);background:rgba(217,119,87,.09)"><div class="row" style="padding:0;border:0"><div class="f1"><b>📞 @${esc(cps[0])} is in ${vd?'Video':'Voice'} Call</b><div class="small" style="text-align:left">Tap Accept to join</div></div><button class="pill" id="accCall" style="height:38px;padding:0 14px;font-size:13px">✅ Accept</button><button class="chip" id="rejCall" style="margin-left:6px">✕ Reject</button></div></div>`;
+     if($('#accCall'))$('#accCall').onclick=()=>$('#cs').click();
+     if($('#rejCall'))$('#rejCall').onclick=()=>{rejectedCalls[id]=1;$('#ringBox').innerHTML=''};
+    }else if(!cps.length&&$('#ringBox')){$('#ringBox').innerHTML=''}
+   }catch(e){}
   };
+  gChatTimer=setInterval(checkIncoming,1800);checkIncoming();
+
   $('#cs').onclick=async()=>{
    try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#cn').textContent='Camera/Mic requires HTTPS.';return}
     stream=await navigator.mediaDevices.getUserMedia({audio:true,video:vd?{facingMode:facing}:false});
+    inCall=true;if($('#ringBox'))$('#ringBox').innerHTML='';
     if(vd&&$('#lv'))$('#lv').srcObject=stream;
     $('#cs').hidden=true;$('#cm').hidden=false;$('#cend').hidden=false;
     if($('#ccam'))$('#ccam').hidden=false;if($('#cflip'))$('#cflip').hidden=false;
     if($('#callBadge'))$('#callBadge').textContent='🟡 Connecting to room…';
-    $('#cn').textContent='Mic'+(vd?' & Camera':'')+' active. Waiting for group members…';
+    $('#cn').textContent='Mic'+(vd?' & Camera':'')+' active. Share QR/link for others to join.';
     rtcRoom=id;
-    const jr=await fetch('/api/rtc/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,mode:gtab})}).then(r=>r.json()).catch(()=>({peers:[]}));
+    const jres=await fetch('/api/rtc/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,mode:gtab})});
+    const jr=await jres.json();
+    if(!jres.ok){alert(jr.detail||'Call is full (max 10)');stopMedia();groupView(id,gtab);return}
+    renderCallParticipants(jr.peers||[]);
     (jr.peers||[]).forEach(p=>makePeer(p,true));
     rtcTimer=setInterval(async()=>{
      try{
       const pr=await fetch('/api/rtc/poll?group_id='+encodeURIComponent(id)+'&username='+encodeURIComponent(me.username)).then(r=>r.json());
-      if((pr.peers||[]).length&&$('#callBadge')&&!$('#callBadge').textContent.includes('Connected'))$('#callBadge').textContent='🟢 In room with '+pr.peers.map(p=>'@'+p).join(', ');
+      renderCallParticipants(pr.peers||[]);
       for(const sig of (pr.signals||[])){
        const from=sig.from;
+       if(sig.type==='kick'){alert('Host removed you from the call.');stopMedia();groupView(id,gtab);return}
        if(sig.type==='offer'){
         const pc=makePeer(from,false);
         if(pc.signalingState!=='stable'&&me.username<from)continue;
@@ -680,7 +818,7 @@ function groupView(id,tab){
        }
       }
      }catch(e){}
-    },1500);
+    },1200);
    }catch(e){
     $('#cn').textContent='Allow Microphone'+(vd?' & Camera':'')+' permission in Chrome or Android Settings → Apps → SOLVYAONE → Permissions.';
    }
@@ -690,21 +828,7 @@ function groupView(id,tab){
   if($('#cflip'))$('#cflip').onclick=async()=>{if(!stream)return;facing=facing==='user'?'environment':'user';try{const ns=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing}});const nt=ns.getVideoTracks()[0];const ot=stream.getVideoTracks()[0];if(ot){stream.removeTrack(ot);ot.stop()}stream.addTrack(nt);if($('#lv'))$('#lv').srcObject=stream;Object.values(rtcPeers).forEach(pc=>{const s=pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(s)s.replaceTrack(nt)})}catch(e){}};
   $('#cend').onclick=()=>{stopMedia();groupView(id,gtab)};
  }
- if(gtab==='chat'||gtab==='overview'){
-  gChatTimer=setInterval(async()=>{
-   try{
-    const r=await fetch('/api/groups/'+encodeURIComponent(id));if(!r.ok)return;const d=await r.json();if(!d.group)return;
-    const prev=gget(id);const pm=(prev&&prev.msgs||[]).length,nm=(d.group.msgs||[]).length;
-    gupd(id,x=>Object.assign(x,d.group));
-    if(gtab==='chat'&&$('#gmsgs')&&nm!==pm){
-     $('#gmsgs').innerHTML=(d.group.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
-     $('#gmsgs').scrollTop=$('#gmsgs').scrollHeight;
-    }else if(gtab==='overview'&&prev&&(prev.members||[]).length!==(d.group.members||[]).length){
-     groupView(id,'overview');
-    }
-   }catch(e){}
-  },2000);
- }
+
  if($('#sp'))$('#sp').onclick=async()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}try{const r=await fetch('/api/groups/study',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,kind:$('#sk').value,text:t})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'study')}}catch(e){}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));groupView(id,'study')};
  if($('#ea'))$('#ea').onclick=async()=>{const t=$('#et').value.trim();if(!t)return;try{const r=await fetch('/api/groups/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,title:t,date:$('#ed').value||'No date'})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'events')}}catch(e){}gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
  $$('[data-ok]').forEach(x=>x.onclick=async()=>{const u=x.dataset.ok;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'approve',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
@@ -724,7 +848,7 @@ const drawAnn=()=>{const b=$('#annbox');if(!b)return;const lv=store.get('sv_live
 setInterval(drawAnn,3000);
 /* ===== BACK (X) ===== */
 let lvl=0,lcat=0;
-const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
+const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};const ah=$('.apphead');if(ah)ah.style.display=(lvl===2?'none':'flex');$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
 const _v=view,_c=catView,_g=groupView;
 view=function(v){_v(v);lvl=0;updX()};
 catView=function(i){_c(i);lvl=1;lcat=i;updX()};
@@ -850,6 +974,7 @@ function openPlansModal(){
 
 async function joinByQrText(raw){
  const txt=String(raw||'').trim();if(!txt)return false;
+ const cm=txt.match(/[?&]call=(voice|video)/i);const callTab=cm?cm[1].toLowerCase():null;
  const m=txt.match(/\/group\/([A-Za-z0-9_-]+)/i);
  const code=m?m[1]:txt.replace(/[^A-Za-z0-9_-]/g,'');
  if(!code||code.length<3){alert('Invalid QR or group code');return false}
@@ -861,7 +986,7 @@ async function joinByQrText(raw){
    gupd(d.group.id,x=>Object.assign(x,d.group));
    if(!gget(d.group.id))gsave(gload().concat(d.group));
    stopMedia();const qm=$('#qrMod');if(qm)qm.classList.remove('on');
-   gtab='overview';groupView(d.group.id,'overview');return true;
+   gtab=callTab||'overview';groupView(d.group.id,gtab);if(callTab)setTimeout(()=>$('#cs')&&$('#cs').click(),250);return true;
   }
  }catch(e){alert('Network error joining group');}
  return false;
@@ -964,6 +1089,7 @@ route();
         const pb=document.querySelector(".plan"); if(pb && d.live.tag) pb.innerHTML=d.live.tag;
         const ft=document.querySelectorAll(".small"); ft.forEach(el=>{if(el.textContent.includes("Founder")&&d.live.footer)el.textContent=d.live.footer});
       }
+      if(Array.isArray(d.group_features)) localStorage.setItem('sv_group_features', JSON.stringify(d.group_features));
       if(d.tutorial){
         localStorage.setItem("sv_tutorial", JSON.stringify(d.tutorial));
         const ti=document.getElementById("tutIcon");
