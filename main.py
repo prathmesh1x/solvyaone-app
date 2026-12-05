@@ -181,6 +181,14 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
+    if not _MEM_STATE.get("groups"):
+        _MEM_STATE["groups"] = [
+            {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "ENG2026A", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+            {"id": "g4", "cat": 0, "name": "Medical & NEET Prep", "desc": "MBBS, Anatomy, NEET biology & notes", "priv": False, "code": "MED2026B", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+            {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "STR2026C", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+            {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "AIH2026D", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+            {"id": "g8", "cat": 2, "name": "Daily Digital Help", "desc": "UPI, Aadhaar, IRCTC & safety tips", "priv": False, "code": "HLP2026E", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+        ]
     return _MEM_STATE
 
 
@@ -702,6 +710,75 @@ async def chat_api(req: ChatReq):
     temp_pct = int(ai_cfg.get("temp") or 50)
     ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
     return {"reply": ans}
+
+
+
+# --- WebRTC Group Call Signaling ---
+_RTC_ROOMS: Dict[str, Dict[str, float]] = {}
+_RTC_QUEUE: Dict[str, List[Dict[str, Any]]] = {}
+
+
+@app.post("/api/rtc/join")
+async def rtc_join(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    un = str(b.get("username") or "").strip().lower()
+    mode = str(b.get("mode") or "voice")
+    if not gid or not un:
+        raise HTTPException(400, "group_id and username required")
+    now = time.time()
+    room = _RTC_ROOMS.setdefault(gid, {})
+    # Prune stale peers > 35s
+    stale = [k for k, ts in room.items() if now - ts > 35]
+    for k in stale:
+        room.pop(k, None)
+    peers = [k for k in room.keys() if k != un]
+    room[un] = now
+    return {"peers": peers, "mode": mode}
+
+
+@app.post("/api/rtc/signal")
+async def rtc_signal(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    frm = str(b.get("from") or "").strip().lower()
+    to = str(b.get("to") or "").strip().lower()
+    if not gid or not frm or not to:
+        raise HTTPException(400, "missing fields")
+    qkey = f"{gid}:{to}"
+    q = _RTC_QUEUE.setdefault(qkey, [])
+    q.append({"from": frm, "type": b.get("type"), "payload": b.get("payload"), "ts": time.time()})
+    if len(q) > 80:
+        _RTC_QUEUE[qkey] = q[-80:]
+    return {"ok": True}
+
+
+@app.get("/api/rtc/poll")
+async def rtc_poll(group_id: str = "", username: str = ""):
+    gid = group_id.strip()
+    un = username.strip().lower()
+    now = time.time()
+    if gid and un:
+        room = _RTC_ROOMS.setdefault(gid, {})
+        room[un] = now
+        stale = [k for k, ts in room.items() if now - ts > 35]
+        for k in stale:
+            room.pop(k, None)
+    qkey = f"{gid}:{un}"
+    msgs = _RTC_QUEUE.pop(qkey, [])
+    peers = [k for k in (_RTC_ROOMS.get(gid) or {}).keys() if k != un]
+    return {"signals": msgs, "peers": peers}
+
+
+@app.post("/api/rtc/leave")
+async def rtc_leave(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    un = str(b.get("username") or "").strip().lower()
+    if gid in _RTC_ROOMS:
+        _RTC_ROOMS[gid].pop(un, None)
+    _RTC_QUEUE.pop(f"{gid}:{un}", None)
+    return {"ok": True}
 
 
 # --- Admin API ---
