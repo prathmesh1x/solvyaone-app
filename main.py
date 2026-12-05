@@ -420,7 +420,7 @@ class ChatReq(BaseModel):
 async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int = 50) -> str:
     sys_msg = (
         "You are Solvya AI inside SOLVYAONE — a warm, helpful Indian AI assistant for communities, students, coding, tech, and daily digital problems. "
-        "Reply clearly in the user's language (English, Hindi, Hinglish, or Marathi) using short, readable bullet points and plain text (no raw HTML)."
+        "Always reply in the exact language of the user's latest message (English for English, Hindi/Hinglish for Hindi, Marathi for Marathi — never Arabic unless asked). Use clean short paragraphs or • bullets without raw markdown stars."
     )
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
@@ -438,23 +438,25 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
         }
         g_models = [
             "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
-            "openai/gpt-oss-120b",
-            "openai/gpt-oss-20b",
-            "qwen/qwen3-32b",
             "meta-llama/llama-4-scout-17b-16e-instruct",
+            "openai/gpt-oss-120b",
+            "qwen/qwen3-32b",
+            "llama-3.1-8b-instant",
+            "openai/gpt-oss-20b",
         ]
-        # Auto-discover enabled models from Groq /v1/models
+        # Auto-discover enabled models from Groq /v1/models (keep preferred multilingual models first, skip Arabic-only allam)
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 mr = await client.get("https://api.groq.com/openai/v1/models", headers=g_hdrs)
                 if mr.status_code == 200:
                     live_ids = [
                         m["id"] for m in (mr.json().get("data") or [])
-                        if m.get("id") and not any(x in m["id"].lower() for x in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed"))
+                        if m.get("id") and not any(x in m["id"].lower() for x in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed", "allam"))
                     ]
                     if live_ids:
-                        g_models = live_ids + [m for m in g_models if m not in live_ids]
+                        pref = [m for m in g_models if m in live_ids]
+                        rest = [m for m in live_ids if m not in pref]
+                        g_models = pref + rest
         except Exception:
             pass
         for model in g_models[:6]:
