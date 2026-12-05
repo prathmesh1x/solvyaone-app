@@ -75,8 +75,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .spin{animation:sp 16s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.brand span{animation:none;opacity:1;transform:none}.spin{animation:none}}
 .msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:10px}
-.ub{align-self:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:14px 20px;max-width:80%;font-size:18px}
-.ab{font-size:22px;line-height:1.4}.acts{display:flex;gap:24px;margin-top:10px}.acts button{background:none;border:0;color:var(--ink);cursor:pointer;padding:4px}.acts button.on{color:var(--acc)}.acts svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ub{align-self:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:11px 16px;max-width:82%;font-size:15.5px;line-height:1.45}
+.ab{font-size:15.5px;line-height:1.6;font-family:Inter,system-ui,sans-serif}.acts{display:flex;gap:24px;margin-top:10px}.acts button{background:none;border:0;color:var(--ink);cursor:pointer;padding:4px}.acts button.on{color:var(--acc)}.acts svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 16px;white-space:nowrap;font:500 14px Inter,sans-serif;cursor:pointer}.tabs button.sel{background:var(--btn);color:var(--btnt)}
 .gm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}.gm b{font-size:13px;color:var(--acc)}
 .ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:14px;font:400 16px Inter,sans-serif;margin-bottom:10px}
@@ -280,6 +280,7 @@ const gload=()=>store.get('sv_groups')||mem.groups||[],gsave=g=>{mem.groups=g;st
 const gget=id=>gload().find(g=>g.id===id);
 const gupd=(id,fn)=>{const a=gload();const tgt=a.find(x=>x.id===id);if(tgt){fn(tgt);mem.groups=a;store.set('sv_groups',a);fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:tgt})}).catch(()=>{})}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtMd=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)[*-]\s+/g,'$1• ').replace(/\n/g,'<br>');
 const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
 const composer=ph=>`<div class="composer"><button class="circ" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="q" placeholder="Reply or hold to talk" enterkeyhint="send"><button class="circ" id="mic" aria-label="Dictate">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>')}</button><button class="circ send" id="go" aria-label="Voice">${WV}</button></div>`;
 const WV=`<svg viewBox="0 0 24 24"><path d="M4 11v2M8 8v8M12 4v16M16 8v8M20 11v2"/></svg>`,AR=`<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
@@ -298,7 +299,7 @@ function newView(v){
   bindComposer();drawAnn();return true}
  if(v==='chat'){curView=v;t.textContent=chat[0].t.slice(0,24);
   const ac=`<button data-a="copy" aria-label="Copy">${I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>')}</button><button data-a="up" aria-label="Good">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="dn" aria-label="Bad" style="transform:rotate(180deg)">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="re" aria-label="Retry">${I('<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>')}</button>`;
-  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${esc(m.t)}</div>`:`<div class="ab serif">${esc(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
+  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
   bindComposer();$$('.acts button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='copy'){try{navigator.clipboard.writeText(chat[chat.length-1].t)}catch(e){}b.classList.add('on')}else if(a==='re')view('chat');else b.classList.toggle('on')});return true}
  if(v==='groups'){curView=v;t.textContent='Groups & Communities';
   s.innerHTML=GC.map((c,i)=>`<button class="card nav" style="display:block;font-size:inherit" data-c="${i}"><b>${c}</b><p class="small" style="text-align:left;margin:6px 0 0">${gload().filter(g=>g.cat===i).length} groups · tap to open</p></button>`).join('');
