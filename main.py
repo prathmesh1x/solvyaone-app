@@ -428,6 +428,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
         if h.get("r") in ("u", "a") and h.get("t"):
             msgs.append({"role": "user" if h["r"] == "u" else "assistant", "content": h["t"][:1500]})
     msgs.append({"role": "user", "content": question[:2000]})
+    errs = []
 
     if GROQ_API_KEY:
         for model in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
@@ -435,14 +436,20 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                 async with httpx.AsyncClient(timeout=20.0) as client:
                     r = await client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
-                        headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+                        headers={
+                            "Authorization": f"Bearer {GROQ_API_KEY}",
+                            "Content-Type": "application/json",
+                            "User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)",
+                        },
                         json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 900},
                     )
                     if r.status_code == 200:
                         txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
                         if txt:
                             return txt
-            except Exception:
+                    errs.append(f"Groq {r.status_code}: {r.text[:120]}")
+            except Exception as ex:
+                errs.append(f"Groq err: {ex}")
                 continue
 
     if GEMINI_API_KEY:
@@ -451,6 +458,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                 async with httpx.AsyncClient(timeout=20.0) as client:
                     r = await client.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}",
+                        headers={"User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)"},
                         json={
                             "systemInstruction": {"parts": [{"text": sys_msg}]},
                             "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
@@ -463,7 +471,9 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                             txt = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", [])).strip()
                             if txt:
                                 return txt
-            except Exception:
+                    errs.append(f"Gemini {r.status_code}: {r.text[:120]}")
+            except Exception as ex:
+                errs.append(f"Gemini err: {ex}")
                 continue
 
     if CF_ACCOUNT_ID and CF_API_TOKEN:
@@ -481,6 +491,8 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
         except Exception:
             pass
 
+    if errs:
+        return "AI error: " + " | ".join(errs[:2])
     return "Solvya AI server is ready — please add GROQ_API_KEY or GEMINI_API_KEY in Render Environment Variables."
 
 
