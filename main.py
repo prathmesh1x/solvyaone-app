@@ -713,6 +713,118 @@ async def chat_api(req: ChatReq):
 
 
 
+
+@app.get("/api/groups/{gid}")
+async def get_single_group(gid: str):
+    st = await _load_state()
+    g = next((x for x in (st.get("groups") or []) if x.get("id") == gid or x.get("code") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found")
+    return {"group": g}
+
+
+@app.post("/api/groups/message")
+async def post_group_message(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    un = str(b.get("username") or "guest").strip().lstrip("@")
+    txt = str(b.get("text") or "").strip()
+    atts = b.get("attachments") or []
+    if not gid or (not txt and not atts):
+        raise HTTPException(400, "Message empty")
+    if _has_abuse(txt):
+        await _log_abuse(un, f"Group {gid}", txt)
+        raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.")
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if x.get("id") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found")
+    msgs = list(g.get("msgs") or [])
+    msgs.append({"u": un, "t": txt, "atts": atts[:2], "ts": int(time.time() * 1000)})
+    g["msgs"] = msgs[-120:]
+    st["groups"] = groups
+    await _save_state(st)
+    return {"group": g}
+
+
+@app.post("/api/groups/study")
+async def post_group_study(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    un = str(b.get("username") or "guest").strip().lstrip("@")
+    k = str(b.get("kind") or "Question").strip()
+    txt = str(b.get("text") or "").strip()
+    if not gid or not txt:
+        raise HTTPException(400, "Empty")
+    if _has_abuse(txt):
+        await _log_abuse(un, f"Study {gid}", txt)
+        raise HTTPException(400, "⚠️ Abusive language is strictly not allowed.")
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if x.get("id") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found")
+    qs = list(g.get("qs") or [])
+    qs.insert(0, {"k": k, "u": un, "t": txt})
+    g["qs"] = qs[:80]
+    st["groups"] = groups
+    await _save_state(st)
+    return {"group": g}
+
+
+@app.post("/api/groups/event")
+async def post_group_event(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    t = str(b.get("title") or "").strip()
+    d = str(b.get("date") or "No date").strip()
+    if not gid or not t:
+        raise HTTPException(400, "Empty")
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if x.get("id") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found")
+    evs = list(g.get("events") or [])
+    evs.append({"t": t, "d": d})
+    g["events"] = evs[-40:]
+    st["groups"] = groups
+    await _save_state(st)
+    return {"group": g}
+
+
+@app.post("/api/groups/manage")
+async def manage_group_member(request: Request):
+    b = await request.json()
+    gid = str(b.get("group_id") or "").strip()
+    act = str(b.get("action") or "").strip()
+    target = str(b.get("target") or "").strip().lower().lstrip("@")
+    st = await _load_state()
+    groups = list(st.get("groups") or [])
+    g = next((x for x in groups if x.get("id") == gid), None)
+    if not g:
+        raise HTTPException(404, "Group not found")
+    mems = list(g.get("members") or [])
+    reqs = list(g.get("reqs") or [])
+    msgs = list(g.get("msgs") or [])
+    if act == "approve" and target:
+        reqs = [r for r in reqs if r != target]
+        if target not in mems:
+            mems.append(target)
+            msgs.append({"u": "system", "t": f"@{target} joined via QR 👋", "ts": int(time.time() * 1000)})
+    elif act == "reject" and target:
+        reqs = [r for r in reqs if r != target]
+    elif act in ("remove", "leave") and target:
+        mems = [m for m in mems if m != target]
+    g["members"] = mems
+    g["reqs"] = reqs
+    g["msgs"] = msgs[-120:]
+    st["groups"] = groups
+    await _save_state(st)
+    return {"group": g}
+
+
 # --- WebRTC Group Call Signaling ---
 _RTC_ROOMS: Dict[str, Dict[str, float]] = {}
 _RTC_QUEUE: Dict[str, List[Dict[str, Any]]] = {}
