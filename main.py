@@ -181,14 +181,16 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
-    if not _MEM_STATE.get("groups"):
-        _MEM_STATE["groups"] = [
-            {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "ENG2026A", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-            {"id": "g4", "cat": 0, "name": "Medical & NEET Prep", "desc": "MBBS, Anatomy, NEET biology & notes", "priv": False, "code": "MED2026B", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-            {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "STR2026C", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-            {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "AIH2026D", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-            {"id": "g8", "cat": 2, "name": "Daily Digital Help", "desc": "UPI, Aadhaar, IRCTC & safety tips", "priv": False, "code": "HLP2026E", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
-        ]
+    if not _MEM_STATE.get("groups_seeded"):
+        _MEM_STATE["groups_seeded"] = True
+        if not _MEM_STATE.get("groups"):
+            _MEM_STATE["groups"] = [
+                {"id": "g1", "cat": 0, "name": "Engineering & Coding", "desc": "DSA, projects, placements & doubts", "priv": False, "code": "ENG2026A", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+                {"id": "g4", "cat": 0, "name": "Medical & NEET Prep", "desc": "MBBS, Anatomy, NEET biology & notes", "priv": False, "code": "MED2026B", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+                {"id": "g2", "cat": 1, "name": "Startup Circle", "desc": "Builders, founders & digital growth", "priv": False, "code": "STR2026C", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+                {"id": "g3", "cat": 2, "name": "Design & AI Hub", "desc": "UI/UX, AI tools & creative ideas", "priv": False, "code": "AIH2026D", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+                {"id": "g8", "cat": 2, "name": "Daily Digital Help", "desc": "UPI, Aadhaar, IRCTC & safety tips", "priv": False, "code": "HLP2026E", "owner": "solvyaone", "members": ["solvyaone"], "reqs": [], "msgs": [], "events": [], "qs": []},
+            ]
     return _MEM_STATE
 
 
@@ -948,7 +950,7 @@ async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
 async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
     st = await _require_admin(x_solvya_admin)
     body = await request.json()
-    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings", "tutorial"):
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings", "tutorial", "groups_seeded"):
         if k in body:
             st[k] = body[k]
     await _save_state(st)
