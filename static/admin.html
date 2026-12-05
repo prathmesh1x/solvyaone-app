@@ -63,7 +63,7 @@ const K='sv_admin',L='sv_live',I='sv_inbox';
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SEC=[['dash','Dashboard'],['abuse','🚨 Abuse & Chats'],['users','👥 Users (Full Control)'],['groups','💬 Chat with Group'],['subs','💳 Paid Plans & Ads'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['ann','Announcements'],['site','Site Content'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
+const SEC=[['dash','Dashboard'],['abuse','🚨 Abuse & Chats'],['users','👥 Users (Full Control)'],['groups','💬 Chat with Group'],['subs','💳 Paid Plans & Ads'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['ann','Announcements'],['site','Site Content'],['tut','📖 Tutorial'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
 const def={users:[{n:'Aarav Mehta',e:'aarav@mail.com',ban:0},{n:'Sneha Rao',e:'sneha@mail.com',ban:0},{n:'Rohan Das',e:'rohan@mail.com',ban:1}],
 groups:[{n:'Design Hub',m:1240,c:'#5b5bf0'},{n:'Startup Circle',m:860,c:'#ec4899'},{n:'Code Club',m:2310,c:'#0ea5a4'}],
 posts:[{a:'Sneha Rao',t:'Launching my first app today!',s:'ok'},{a:'Rohan Das',t:'Buy cheap followers here',s:'wa'}],
@@ -71,7 +71,8 @@ reports:[{t:'Spam post in Startup Circle',s:0},{t:'Fake profile reported',s:1},{
 ai:{model:'Balanced',temp:50,len:'Medium',lang:'Auto',prompt:'',mod:1,sum:1,chat:1,steps:1},
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
 ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],
-sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
+sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},
+tutorial:{enabled:true,default_lang:'en',title:'How to Use SOLVYAONE',subtitle:'Step-by-step guide in English & all Indian languages',steps:[{id:'qr',on:true,title:'Join Group via QR or Link'},{id:'chat',on:true,title:'Group Chat & @username'},{id:'voice_msg',on:true,title:'Record & Send Voice Note'},{id:'voice_call',on:true,title:'Voice Call in Group'},{id:'video_call',on:true,title:'Video Call in Group'},{id:'owner',on:true,title:'Owner & Admin Controls'}]},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
 let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
 try{sess=JSON.parse(sessionStorage.getItem('sv_sess'))}catch(e){}
 if(!sess)sess={role:'none'};
@@ -189,6 +190,22 @@ site(){const d=S.draft||{},lv=ld(L,null),cf=S.font||'Inter';return `<h2>🎨 Sit
   <button class="btn" style="width:100%;margin-top:10px" onclick="publish()">🚀 Publish All to Main Site</button>
 </div>
 <p class="mu">${lv?'Main site last published '+tm(lv.at):'Press Publish live to push changes to Main Site.'}</p>`},
+tut(){
+ const t=Object.assign({enabled:true,default_lang:'en',title:'How to Use SOLVYAONE',subtitle:'Step-by-step guide in English & all Indian languages',steps:def.tutorial.steps},S.tutorial||{});
+ const langs=[['en','English'],['hi','हिन्दी (Hindi)'],['mr','मराठी (Marathi)'],['bn','বাংলা (Bengali)'],['ta','தமிழ் (Tamil)'],['te','తెలుగు (Telugu)'],['gu','ગુજરાતી (Gujarati)'],['kn','ಕನ್ನಡ (Kannada)'],['ml','മലയാളം (Malayalam)'],['pa','ਪੰਜਾਬੀ (Punjabi)'],['or','ଓଡ଼ିਆ (Odia)'],['ur','اردو (Urdu)']];
+ const steps=(t.steps&&t.steps.length)?t.steps:def.tutorial.steps;
+ return `<h2>📖 Tutorial Controls</h2>
+ <div class="card">
+  <div class="row"><div><b>Show Tutorial icon on Home</b><div class="mu">Left of Dark/Light icon</div></div><button class="sw ${t.enabled!==false?'on':''}" onclick="S.tutorial=S.tutorial||JSON.parse(JSON.stringify(def.tutorial));S.tutorial.enabled=!(S.tutorial.enabled!==false);save();render()"></button></div>
+  <div class="row"><b>Default language</b><select style="width:auto" onchange="S.tutorial=S.tutorial||JSON.parse(JSON.stringify(def.tutorial));S.tutorial.default_lang=this.value;save();toast('Language updated')"><option value="en" ${(t.default_lang||'en')==='en'?'selected':''}>English (Default)</option>${langs.slice(1).map(l=>`<option value="${l[0]}" ${t.default_lang===l[0]?'selected':''}>${l[1]}</option>`).join('')}</select></div>
+ </div>
+ <div class="card act">
+  <label class="mu">Tutorial Title</label><input id="tutT" value="${esc(t.title||'')}" style="margin:4px 0 8px">
+  <label class="mu">Subtitle</label><input id="tutS" value="${esc(t.subtitle||'')}" style="margin:4px 0 10px">
+  <button class="btn" onclick="S.tutorial=S.tutorial||JSON.parse(JSON.stringify(def.tutorial));S.tutorial.title=document.getElementById('tutT').value;S.tutorial.subtitle=document.getElementById('tutS').value;save();lg('Tutorial text saved');toast('Saved — tap Publish live')">Save tutorial</button>
+ </div>
+ <div class="card"><b>Tutorial Sections</b>${steps.map((st,i)=>`<div class="row"><span>${esc(st.title||st.id)}</span><button class="sw ${st.on!==false?'on':''}" onclick="S.tutorial=S.tutorial||JSON.parse(JSON.stringify(def.tutorial));S.tutorial.steps[${i}].on=!(S.tutorial.steps[${i}].on!==false);save();render()"></button></div>`).join('')}</div>`;
+},
 sec(){const s=S.sec||{},ks=[['twofa','Two-factor login',20],['ip','IP allow-list',15],['lock','Auto-lock after 5 failed logins',15],['temp','Block temporary / disposable emails',15],['abuse','Strict Abuse & Profanity Filter',20],['dev','Device fingerprint session lock',15]];const sc=Math.min(100,ks.reduce((a,[k,,w])=>a+(s[k]?w:0),0));return `<h2>🛡️ Security (${sc}/100)</h2><div class="card" style="display:flex;gap:16px;align-items:center"><div class="ring" style="--v:${sc}"><span>${sc}</span></div><div><b>Security score</b><div class="mu">Turn on all 6 protections to reach 100</div></div></div><div class="card">${ks.map(([k,n])=>`<div class="row"><span class="f1">${n}</span>${tg(s[k],`S.sec=S.sec||{};S.sec.${k}=${s[k]?0:1};lg('Security: ${n}');save();render()`)}</div>`).join('')}</div>`},
 log(){return `<h2>Activity Log</h2><div class="card tl">${S.log.map(l=>`<div><b>${esc(l.m)}</b><div class="mu">${tm(l.t)}</div></div>`).join('')}</div>`},
 team(){const lv=['none','view','full'],ln={none:'No access',view:'View only',full:'Full control'};return `<h2>Team & QR</h2><div class="card act"><input id="tn" placeholder="Member name"><div class="scr"><table style="width:100%;margin-top:8px">${SEC.filter(s=>s[0]!=='team').map(s=>`<tr><td>${s[1]}</td><td><select data-p="${s[0]}">${lv.map(x=>`<option value="${x}" ${x==='view'?'selected':''}>${ln[x]}</option>`).join('')}</select></td></tr>`).join('')}</table></div><button class="btn act" style="margin-top:8px" onclick="mkQR()">Generate QR (5 min)</button></div>
@@ -239,7 +256,7 @@ if(mode==='login'){app.innerHTML='<main>'+login()+'</main>';return}
 const vis=SEC.filter(s=>can(s[0])!=='none');if(!vis.find(s=>s[0]===view))view=vis[0]?.[0]||'dash';
 document.body.classList.toggle('ro',can(view)==='view');
 document.getElementById('pub').style.display=can('site')==='full'?'':'none';
-app.innerHTML=`<main>${R[view]()}</main>`;buildMenu();
+app.innerHTML=`<main>${view!=='dash'?'<button class="btn g s" style="margin-bottom:10px" onclick="view=\'dash\';render()">← Back</button>':''}${R[view]()}</main>`;buildMenu();
 document.querySelectorAll('.qr').forEach(e=>{try{if(window.QRCode)new QRCode(e,{text:e.dataset.c,width:120,height:120})}catch(x){}})}
 clock();setInterval(()=>{clock();cnt--;if(cnt<=0)syncNow();document.getElementById('tm').textContent=cnt+'s'},1000);
 window.addEventListener('storage',e=>{if(e.key===L&&mode==='site')render()});

@@ -134,6 +134,28 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 .sbox{border-radius:16px;padding:12px 14px;margin-bottom:12px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--bg2)}
 .sbox.ok{background:#e8f7ee;border-color:rgba(31,157,85,.35);color:#1f9d55}
 
+
+.attwrap{position:relative;width:100%}
+.attbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding:0 4px}
+.attchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px;font-size:12px;max-width:210px}
+.attchip img{width:26px;height:26px;object-fit:cover;border-radius:6px}
+.attchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attchip button{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:13px;padding:0 2px}
+.attmenu{position:absolute;left:6px;bottom:62px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.16);display:none;flex-direction:column;gap:2px;z-index:40;min-width:165px}
+.attmenu.on{display:flex}
+.attmenu button{border:0;background:transparent;color:var(--ink);text-align:left;padding:10px 12px;border-radius:11px;font:500 13.5px inherit;cursor:pointer;display:flex;align-items:center;gap:9px}
+.attmenu button:hover{background:var(--bg2)}
+.ub-img{max-width:210px;border-radius:12px;margin-bottom:6px;display:block}
+.ub-file{display:inline-block;background:rgba(255,255,255,.18);padding:4px 9px;border-radius:8px;font-size:12px;margin-bottom:5px}
+.tutmod{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column;overflow-y:auto}
+.tutmod.on{display:flex}
+.tuthead{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px;z-index:5}
+.langwrap{position:relative;margin-left:auto}
+.langpop{position:absolute;right:0;top:42px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.18);display:none;flex-direction:column;gap:2px;min-width:175px;max-height:320px;overflow-y:auto;z-index:70}
+.langpop.on{display:flex}
+.langpop button{border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 11px;border-radius:10px;font:500 13px inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.langpop button.sel{background:var(--acc);color:#fff}
+
 </style></head><body>
 
 <!-- LOGIN -->
@@ -186,7 +208,7 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 
 <!-- APP -->
 <section class="screen" id="app">
- <div class="apphead"><button class="circ" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg></button><span class="serif" style="font-size:22px;flex:1" id="vtitle"></span><button class="chip" id="gtop" hidden style="display:flex;align-items:center;gap:8px;margin-left:auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Chat with Group</button><button class="circ" id="thIcon" aria-label="Theme" title="Dark / Light" style="width:36px;height:36px;font-size:15px">◐</button><button class="circ" id="xbtn" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div class="apphead"><button class="circ" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h8"/></svg></button><span class="serif" style="font-size:22px;flex:1" id="vtitle"></span><button class="chip" id="gtop" hidden style="display:flex;align-items:center;gap:8px;margin-left:auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1 6 4"/></svg>Chat with Group</button><button class="circ" id="tutIcon" aria-label="Tutorial" title="Tutorial" style="width:36px;height:36px;font-size:15px">📖</button><button class="circ" id="thIcon" aria-label="Theme" title="Dark / Light" style="width:36px;height:36px;font-size:15px">◐</button><button class="chip" id="xbtn" aria-label="Back" hidden style="padding:7px 12px;font-size:13px">← Back</button></div>
  <div class="sheet" id="sheet"></div>
 </section>
 <div class="drawer" id="drawer"><div class="dpanel">
@@ -201,7 +223,20 @@ body.warm{background:linear-gradient(180deg,var(--bg) 40%,#f6e6e0 100%) fixed}
 </div><div class="dshade" id="dshade"></div></div>
 
 <!-- ADMIN -->
-<section class="screen" id="admin" style="max-width:none;padding:0"><iframe id="adf" title="SOLVYAONE Admin" style="border:0;width:100%;height:100vh;display:block"></iframe><button class="circ xb" id="axit" aria-label="Exit admin" style="position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 4px 16px rgba(0,0,0,.25)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>
+
+<div class="tutmod" id="tutModal">
+ <div class="tuthead">
+  <button class="chip" id="tutBack" style="padding:7px 12px;font-size:13px">← Back</button>
+  <b class="serif" style="font-size:18px" id="tutHeadTitle">Tutorial</b>
+  <div class="langwrap">
+   <button class="chip" id="tutLangBtn" style="padding:7px 11px;font-size:12.5px">🌐 <span id="tutLangLbl">English</span> ▾</button>
+   <div class="langpop" id="tutLangPop"></div>
+  </div>
+ </div>
+ <div style="max-width:600px;width:100%;margin:0 auto;padding:16px" id="tutBody"></div>
+</div>
+
+<section class="screen" id="admin" style="max-width:none;padding:0"><iframe id="adf" title="SOLVYAONE Admin" style="border:0;width:100%;height:100vh;display:block"></iframe><button class="chip" id="axit" aria-label="Back" style="position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:8px 13px">← Back</button></section>
 
 
 <script>
@@ -317,14 +352,52 @@ function hasAbuse(t){if(!t)return false;if(_AB.test(t))return true;const c=t.toL
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtMd=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)[*-]\s+/g,'$1• ').replace(/\n/g,'<br>');
 const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
-const composer=ph=>`<div class="composer"><button class="circ" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="q" placeholder="Reply or hold to talk" enterkeyhint="send"><button class="circ" id="mic" aria-label="Dictate">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>')}</button><button class="circ send" id="go" aria-label="Voice">${WV}</button></div>`;
+let pendingAtts=[];
+function readPickedFiles(fileList, cb){
+ const arr=[...fileList];if(!arr.length)return;
+ arr.slice(0,3).forEach(f=>{
+  if(f.type.startsWith('image/')){
+   const rd=new FileReader();
+   rd.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+     const c=document.createElement('canvas');const max=960;let w=img.width,h=img.height;
+     if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max}else{w=Math.round(w*max/h);h=max}}
+     c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+     pendingAtts.push({name:f.name,type:f.type,data:c.toDataURL('image/jpeg',0.82)});cb();
+    };
+    img.src=e.target.result;
+   };
+   rd.readAsDataURL(f);
+  }else{
+   const rd=new FileReader();
+   rd.onload=e=>{
+    const txt=typeof e.target.result==='string'?e.target.result.slice(0,3000):'';
+    pendingAtts.push({name:f.name,type:f.type||'application/octet-stream',text:txt});cb();
+   };
+   if(/text|json|csv|xml|md|javascript/i.test(f.type)||/\.(txt|csv|json|md|py|js|html|css)$/i.test(f.name))rd.readAsText(f);
+   else{pendingAtts.push({name:f.name,type:f.type||'application/octet-stream',text:'Binary file ('+Math.round(f.size/1024)+' KB)'});cb();}
+  }
+ });
+}
+const composer=ph=>`<div class="attwrap"><div class="attbar" id="attbar"></div><div class="attmenu" id="attmenu"><button type="button" data-pick="cam">📷 Camera</button><button type="button" data-pick="img">🖼️ Image / Photo</button><button type="button" data-pick="file">📎 File / Document</button></div><input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fImg" accept="image/*" multiple hidden><input type="file" id="fDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="plusBtn" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="q" placeholder="Reply or hold to talk" enterkeyhint="send"><button class="circ" id="mic" type="button" aria-label="Dictate">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>')}</button><button class="circ send" id="go" type="button" aria-label="Voice">${WV}</button></div></div>`;
 const WV=`<svg viewBox="0 0 24 24"><path d="M4 11v2M8 8v8M12 4v16M16 8v8M20 11v2"/></svg>`,AR=`<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
-function bindComposer(){const q=$('#q'),go=$('#go');let rec=null;
+function drawAttBar(barId,syncFn){
+ const bar=$(barId||'#attbar');if(!bar)return;
+ bar.innerHTML=pendingAtts.map((a,i)=>`<div class="attchip">${a.data?`<img src="${a.data}" alt="">`:'📎'}<span>${esc(a.name)}</span><button type="button" data-ra="${i}">✕</button></div>`).join('');
+ bar.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{pendingAtts.splice(+b.dataset.ra,1);drawAttBar(barId,syncFn);if(syncFn)syncFn()});
+}
+function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=null;
  const dictate=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){q.placeholder='Voice input is not supported in this browser';return}
   if(rec){rec.stop();return}rec=new SR();rec.interimResults=true;rec.onresult=e=>{q.value=[...e.results].map(r=>r[0].transcript).join('');sync()};rec.onend=()=>{rec=null;$('#mic').classList.remove('on')};rec.onerror=()=>{q.placeholder='Microphone permission needed'};$('#mic').classList.add('on');rec.start()};
- const sync=()=>{const t=q.value.trim();go.innerHTML=t?AR:WV;go.setAttribute('aria-label',t?'Send':'Voice')};
- const send=async()=>{const t=q.value.trim();if(!t){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}chat.push({r:'u',t},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t,history:chat.slice(-8,-1),username:(me&&me.username)||'guest'})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
- $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()}}
+ const sync=()=>{const t=q.value.trim()||pendingAtts.length;go.innerHTML=t?AR:WV;go.setAttribute('aria-label',t?'Send':'Voice')};
+ drawAttBar('#attbar',sync);
+ if($('#plusBtn'))$('#plusBtn').onclick=e=>{e.stopPropagation();pm.classList.toggle('on')};
+ document.addEventListener('click',()=>pm&&pm.classList.remove('on'),{once:false});
+ $$('#attmenu button').forEach(b=>b.onclick=()=>{pm.classList.remove('on');const k=b.dataset.pick;if(k==='cam')$('#fCam').click();else if(k==='img')$('#fImg').click();else $('#fDoc').click()});
+ ['#fCam','#fImg','#fDoc'].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>{drawAttBar('#attbar',sync);sync()});el.value=''}});
+ const send=async()=>{const t=q.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length){dictate();return}if(hasAbuse(t)){q.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];chat.push({r:'u',t:t||'Analyze attached file',atts},{r:'a',t:'Thinking…'});view('chat');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});const d=await r.json();chat[chat.length-1].t=d.reply||'Try again.';}catch(e){chat[chat.length-1].t='Network error — please try again.';}view('chat')};
+ $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()};sync()}
 function stopMedia(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 function newView(v){
  stopMedia();$('#app').classList.toggle('home',v==='home'||v==='chat');
@@ -334,7 +407,7 @@ function newView(v){
   bindComposer();drawAnn();return true}
  if(v==='chat'){curView=v;t.textContent=chat[0].t.slice(0,24);
   const ac=`<button data-a="copy" aria-label="Copy">${I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>')}</button><button data-a="up" aria-label="Good">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="dn" aria-label="Bad" style="transform:rotate(180deg)">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="re" aria-label="Retry">${I('<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>')}</button>`;
-  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
+  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
   bindComposer();$$('.acts button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='copy'){try{navigator.clipboard.writeText(chat[chat.length-1].t)}catch(e){}b.classList.add('on')}else if(a==='re')view('chat');else b.classList.toggle('on')});return true}
  if(v==='groups'){curView=v;t.textContent='Chat with Group';return renderGroupHub(-1),true}
  return false}
@@ -349,7 +422,7 @@ function renderGroupHub(catFilter){
   s.innerHTML=`
     <div class="ghub-top">
       <div style="font-size:13px;color:var(--mut)">Join a group or start your own</div>
-      <button class="gbtn" id="togCreateG">${showCreateG?'✕ Close':'+ New Group'}</button>
+      <button class="gbtn" id="togCreateG">${showCreateG?'← Back':'+ New Group'}</button>
     </div>
     <div class="card" id="createGBox" style="display:${showCreateG?'block':'none'};margin-bottom:12px">
       <b>Create a Group</b>
@@ -424,7 +497,7 @@ function groupView(id,tab){
  } else if(lockedT.includes(gtab)&&!unlocked){
   b=`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:30px;margin-bottom:8px">🔒</div><b>Locked for now</b><p class="small" style="margin-top:6px">Unlocks after the first member joins through your QR or link.</p><button class="pill" id="goOv" style="height:44px;margin-top:10px">← Back to Overview</button></div>`;
  } else if(gtab==='chat'){
-  b=`<div class="msgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b><div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="composer"><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div>`;
+  b=`<div class="msgs" style="min-height:220px">${(g.msgs||[]).map(m=>`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div><div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
  } else if(gtab==='voice'||gtab==='video'){
   const vd=gtab==='video';b=`<video id="lv" autoplay muted playsinline ${vd?'':'hidden'}></video><div class="row" style="margin-top:12px;gap:8px"><button class="pill" id="cs" style="height:48px">Start ${vd?'video':'voice'} test</button><button class="pill" id="cm" style="height:48px;background:var(--bg2);color:var(--ink)" hidden>Mute</button></div><p class="small" id="cn" style="margin-top:12px">Tests your own ${vd?'camera and mic':'mic'}.</p>`;
  } else if(gtab==='study'){
@@ -463,7 +536,7 @@ function groupView(id,tab){
  };
  $$('.fcard').forEach(el=>el.onclick=()=>{const fg=el.dataset.fg;if(!unlocked){alert('🔒 Locked: unlocks after the first member joins via QR or link');return}groupView(id,fg)});
  $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
- const gi=$('#gi');if(gi){const f=()=>{const t=gi.value.trim();if(!t)return;if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}gupd(id,x=>x.msgs.push({u:me.username,t,ts:Date.now()}));groupView(id,'chat')};$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
+ const gi=$('#gi');if(gi){drawAttBar('#gattbar');const gm=$('#gattmenu');if($('#gplus'))$('#gplus').onclick=e=>{e.stopPropagation();gm.classList.toggle('on')};$$('#gattmenu button').forEach(b=>b.onclick=()=>{gm.classList.remove('on');const k=b.dataset.gpick;if(k==='cam')$('#gfCam').click();else if(k==='img')$('#gfImg').click();else $('#gfDoc').click()});['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});const f=()=>{const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}pendingAtts=[];gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat')};$('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()}}
  if($('#cs')){const vd=gtab==='video';$('#cs').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:vd});$('#lv').srcObject=stream;$('#cm').hidden=false;$('#cn').textContent='Working on your device.'}catch(e){$('#cn').textContent='Allow microphone'+(vd?' and camera':'')+' permission, then try again.'}};
   $('#cm').onclick=()=>{if(!stream)return;const a=stream.getAudioTracks()[0];a.enabled=!a.enabled;$('#cm').textContent=a.enabled?'Mute':'Unmute'}}
  if($('#sp'))$('#sp').onclick=()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));inbox({t:'post',v:t,a:'@'+me.username});groupView(id,'study')};
@@ -485,12 +558,112 @@ const drawAnn=()=>{const b=$('#annbox');if(!b)return;const lv=store.get('sv_live
 setInterval(drawAnn,3000);
 /* ===== BACK (X) ===== */
 let lvl=0,lcat=0;
-const updX=()=>{$('#gtop').hidden=!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
+const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
 const _v=view,_c=catView,_g=groupView;
 view=function(v){_v(v);lvl=0;updX()};
 catView=function(i){_c(i);lvl=1;lcat=i;updX()};
 groupView=function(id,t){_g(id,t);lvl=2;const g=gload().find(x=>x.id===id);if(g)lcat=g.cat;updX()};
 $('#gtop').onclick=()=>view('groups');$('#xbtn').onclick=()=>{if(lvl===2)catView(lcat);else if(lvl===1)view('groups');else view('home')};
+
+
+const TUT_LANGS=[
+ ['en','English'],['hi','हिन्दी (Hindi)'],['mr','मराठी (Marathi)'],['bn','বাংলা (Bengali)'],
+ ['ta','தமிழ் (Tamil)'],['te','తెలుగు (Telugu)'],['gu','ગુજરાતી (Gujarati)'],['kn','ಕನ್ನಡ (Kannada)'],
+ ['ml','മലയാളം (Malayalam)'],['pa','ਪੰਜਾਬੀ (Punjabi)'],['or','ଓଡ଼ିਆ (Odia)'],['ur','اردو (Urdu)']
+];
+const TUT_COPY={
+ en:{qr:['Join Group via QR or Link','Tap Chat with Group → open any group → scan the QR code or copy/share the invite link. Public groups join instantly; Private groups wait for Admin approval.'],
+     chat:['Group Chat & @username','Once the first member joins, Group Chat unlocks. Every message shows your @username and supports Camera, Image & File uploads (+ button). Abusive words are automatically blocked.'],
+     voice_msg:['Record & Send Voice Note','Tap the 🎙 Mic button in the composer to speak or record your voice, preview it, and tap Send ↑.'],
+     voice_call:['Voice Call in Group','Open the Voice Call tab inside any unlocked group, allow mic access, and tap Start voice call (with Mute/Unmute).'],
+     video_call:['Video Call in Group','Open the Video Call tab inside your group, allow camera + mic permissions, and tap Start video call.'],
+     owner:['Owner & Admin Controls','Group Admins can regenerate QR/links, approve/reject Private requests, remove members, and moderate everything from /admin.']},
+ hi:{qr:['QR या लिंक से ग्रुप ज्वाइन करें','Chat with Group खोलें → ग्रुप चुनें → QR स्कैन करें या Invite लिंक शेयर करें।'],
+     chat:['ग्रुप चैट और @username','पहला मेंबर जुड़ते ही चैट अनलॉक होती है। + बटन से कैमरा, फोटो और फाइल भेज सकते हैं।'],
+     voice_msg:['वॉइस रिकॉर्ड करके भेजें','चैट में 🎙 माइक बटन दबाकर बोलें/रिकॉर्ड करें और ↑ से भेजें।'],
+     voice_call:['ग्रुप में वॉइस कॉल','ग्रुप के Voice Call टैब में जाएं, माइक की अनुमति दें और Start पर टैप करें।'],
+     video_call:['ग्रुप में वीडियो कॉल','ग्रुप के Video Call टैब में कैमरा + माइक ऑन करके वीडियो कॉल शुरू करें।'],
+     owner:['ओनर और एडमिन कंट्रोल','एडमिन QR रीसेट कर सकते हैं, मेंबर हटा सकते हैं और /admin से पूरा कंट्रोल कर सकते हैं।']},
+ mr:{qr:['QR किंवा लिंकने ग्रुप जॉईन करा','Chat with Group उघडा → ग्रुप निवडा → QR स्कॅन करा किंवा लिंक शेअर करा.'],
+     chat:['ग्रुप चॅट आणि @username','पहिला सदस्य जोडताच चॅट अनलॉक होते. + बटणाने कॅमेरा, फोटो आणि फाइल पाठवा.'],
+     voice_msg:['व्हॉइस रेकॉर्ड करून पाठवा','🎙 माइक बटण दाबून आवाज रेकॉर्ड करा आणि ↑ ने पाठवा.'],
+     voice_call:['ग्रुपमध्ये व्हॉइस कॉल','Voice Call टॅब उघडा, माइकला परवानगी द्या आणि कॉल सुरू करा.'],
+     video_call:['ग्रुपमध्ये व्हिडिओ कॉल','Video Call टॅबमध्ये कॅमेरा + माइक चालू करून व्हिडिओ कॉल करा.'],
+     owner:['ओनर आणि ॲडमिन कंट्रोल','ॲडमिन QR बदलू शकतात, विनंत्या मंजूर करू शकतात आणि /admin वरून सर्व नियंत्रित करू शकतात.']},
+ bn:{qr:['QR বা লিঙ্ক দিয়ে গ্রুপে যোগ দিন','Chat with Group খুলুন → QR স্ক্যান করুন বা লিঙ্ক শেয়ার করুন।'],
+     chat:['গ্রুপ চ্যাট ও @username','প্রথম সদস্য যোগ হলেই চ্যাট আনলক হয়। + দিয়ে ছবি ও ফাইল পাঠান।'],
+     voice_msg:['ভয়েস রেকর্ড করে পাঠান','🎙 মাইক বাটনে ট্যাপ করে ভয়েস রেকর্ড করুন ও পাঠান।'],
+     voice_call:['গ্রুপ ভয়েস কল','Voice Call ট্যাবে গিয়ে মাইকের অনুমতি দিয়ে কল শুরু করুন।'],
+     video_call:['গ্রুপ ভিডিও কল','Video Call ট্যাবে ক্যামেরা ও মাইক অন করে কল শুরু করুন।'],
+     owner:['ওনার ও অ্যাডমিন কন্ট্রোল','অ্যাডমিন QR রিসেট ও মেম্বার ম্যানেজ করতে পারেন।']},
+ ta:{qr:['QR அல்லது இணைப்பு மூலம் சேரவும்','Chat with Group திறந்து QR ஸ்கேன் செய்யவும் அல்லது இணைப்பை பகிரவும்.'],
+     chat:['குழு அரட்டை & @username','முதல் உறுப்பினர் சேர்ந்ததும் அரட்டை திறக்கும். + மூலம் படம்/கோப்பு அனுப்பலாம்.'],
+     voice_msg:['குரல் பதிவு செய்து அனுப்பவும்','🎙 மைக் பட்டனை அழுத்தி குரலைப் பதிவு செய்து அனுப்பவும்.'],
+     voice_call:['குழு குரல் அழைப்பு','Voice Call தாவலில் மைக் அனுமதி அளித்து அழைப்பைத் தொடங்கவும்.'],
+     video_call:['குழு வீடியோ அழைப்பு','Video Call தாவலில் கேமரா + மைக் மூலம் அழைப்பைத் தொடங்கவும்.'],
+     owner:['உரிமையாளர் & நிர்வாக கட்டுப்பாடு','நிர்வாகி QR மாற்றலாம், உறுப்பினர்களை நிர்வகிக்கலாம்.']},
+ te:{qr:['QR లేదా లింక్‌తో గ్రూప్‌లో చేరండి','Chat with Group తెరిచి QR స్కాన్ చేయండి లేదా లింక్ షేర్ చేయండి.'],
+     chat:['గ్రూప్ చాట్ & @username','మొదటి సభ్యుడు చేరిన తర్వాత చాట్ అన్‌లాక్ అవుతుంది. + తో ఫోటో/ఫైల్ పంపండి.'],
+     voice_msg:['వాయిస్ రికార్డ్ చేసి పంపండి','🎙 మైక్ బటన్ నొక్కి వాయిస్ రికార్డ్ చేసి పంపండి.'],
+     voice_call:['గ్రూప్ వాయిస్ కాల్','Voice Call ట్యాబ్‌లో మైక్ అనుమతి ఇచ్చి కాల్ ప్రారంభించండి.'],
+     video_call:['గ్రూప్ వీడియో కాల్','Video Call ట్యాబ్‌లో కెమెరా + మైక్‌తో వీడియో కాల్ చేయండి.'],
+     owner:['ఓనర్ & అడ్మిన్ కంట్రోల్స్','అడ్మిన్ QR రీసెట్ చేయవచ్చు మరియు /admin నుండి నియంత్రించవచ్చు.']},
+ gu:{qr:['QR કે લિંકથી ગ્રુપમાં જોડાઓ','Chat with Group ખોલો → QR સ્કેન કરો અથવા લિંક શેર કરો.'],
+     chat:['ગ્રુપ ચેટ અને @username','પ્રથમ સભ્ય જોડાતા જ ચેટ અનલોક થાય છે. + થી ફોટો અને ફાઇલ મોકલો.'],
+     voice_msg:['વોઇસ રેકોર્ડ કરીને મોકલો','🎙 માઇક બટન દબાવી વોઇસ રેકોર્ડ કરો અને મોકલો.'],
+     voice_call:['ગ્રુપ વોઇસ કોલ','Voice Call ટેબમાં માઇકની મંજૂરી આપી કોલ શરૂ કરો.'],
+     video_call:['ગ્રુપ વીડિયો કોલ','Video Call ટેબમાં કેમેરા + માઇક ચાલુ કરીને કોલ કરો.'],
+     owner:['ઓનર અને એડમિન કંટ્રોલ','એડમિન QR બદલી શકે છે અને /admin થી બધું મેનેજ કરી શકે છે.']},
+ kn:{qr:['QR ಅಥವಾ ಲಿಂಕ್ ಮೂಲಕ ಸೇರಿ','Chat with Group ತೆರೆಯಿರಿ → QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಅಥವಾ ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ.'],
+     chat:['ಗ್ರೂಪ್ ಚಾಟ್ ಮತ್ತು @username','ಮೊದಲ ಸದಸ್ಯರು ಸೇರಿದ ತಕ್ಷಣ ಚಾಟ್ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ. + ನಿಂದ ಫೈಲ್/ಫೋಟೋ ಕಳುಹಿಸಿ.'],
+     voice_msg:['ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ ಕಳುಹಿಸಿ','🎙 ಮೈಕ್ ಬಟನ್ ಒತ್ತಿ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ ಕಳುಹಿಸಿ.'],
+     voice_call:['ಗ್ರೂಪ್ ವಾಯ್ಸ್ ಕಾಲ್','Voice Call ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಮೈಕ್ ಅನುಮತಿ ನೀಡಿ ಕರೆ ಪ್ರಾರಂಭಿಸಿ.'],
+     video_call:['ಗ್ರೂಪ್ ವೀಡಿಯೊ ಕಾಲ್','Video Call ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಕ್ಯಾಮೆರಾ + ಮೈಕ್ ಮೂಲಕ ಕರೆ ಮಾಡಿ.'],
+     owner:['ಓನರ್ ಮತ್ತು ಅಡ್ಮಿನ್ ನಿಯಂತ್ರಣ','ಅಡ್ಮಿನ್ QR ಮರುಹೊಂದಿಸಬಹುದು ಮತ್ತು ಸದಸ್ಯರನ್ನು ನಿರ್ವಹಿಸಬಹುದು.']},
+ ml:{qr:['QR അല്ലെങ്കിൽ ലിങ്ക് വഴി ചേരുക','Chat with Group തുറന്ന് QR സ്കാൻ ചെയ്യുക അല്ലെങ്കിൽ ലിങ്ക് പങ്കിടുക.'],
+     chat:['ഗ്രൂപ്പ് ചാറ്റ് & @username','ആദ്യ അംഗം ചേരുമ്പോൾ ചാറ്റ് തുറക്കും. + വഴി ഫോട്ടോയും ഫയലും അയക്കാം.'],
+     voice_msg:['വോയ്‌സ് റെക്കോർഡ് ചെയ്ത് അയക്കുക','🎙 മൈക്ക് ബട്ടൺ അമർത്തി ശബ്ദം റെക്കോർഡ് ചെയ്ത് അയക്കുക.'],
+     voice_call:['ഗ്രൂപ്പ് വോയ്‌സ് കോൾ','Voice Call ടാബിൽ മൈക്ക് അനുമതി നൽകി കോൾ തുടങ്ങുക.'],
+     video_call:['ഗ്രൂപ്പ് വീഡിയോ കോൾ','Video Call ടാബിൽ ക്യാമറയും മൈക്കും ഉപയോഗിച്ച് കോൾ ചെയ്യുക.'],
+     owner:['ഓണർ & അഡ്മിൻ നിയന്ത്രണം','അഡ്മിന് QR മാറ്റാനും അംഗങ്ങളെ നിയന്ത്രിക്കാനും കഴിയും.']},
+ pa:{qr:['QR ਜਾਂ ਲਿੰਕ ਰਾਹੀਂ ਗਰੁੱਪ ਜੁਆਇਨ ਕਰੋ','Chat with Group ਖੋਲ੍ਹੋ → QR ਸਕੈਨ ਕਰੋ ਜਾਂ ਲਿੰਕ ਸਾਂਝਾ ਕਰੋ।'],
+     chat:['ਗਰੁੱਪ ਚੈਟ ਅਤੇ @username','ਪਹਿਲੇ ਮੈਂਬਰ ਦੇ ਜੁੜਦੇ ਹੀ ਚੈਟ ਖੁੱਲ੍ਹ ਜਾਂਦੀ ਹੈ। + ਨਾਲ ਫੋਟੋ ਤੇ ਫਾਈਲ ਭੇਜੋ।'],
+     voice_msg:['ਵੌਇਸ ਰਿਕਾਰਡ ਕਰਕੇ ਭੇਜੋ','🎙 ਮਾਈਕ ਬਟਨ ਦਬਾ ਕੇ ਆਵਾਜ਼ ਰਿਕਾਰਡ ਕਰੋ ਅਤੇ ਭੇਜੋ।'],
+     voice_call:['ਗਰੁੱਪ ਵੌਇਸ ਕਾਲ','Voice Call ਟੈਬ ਵਿੱਚ ਮਾਈਕ ਦੀ ਇਜਾਜ਼ਤ ਦੇ ਕੇ ਕਾਲ ਸ਼ੁਰੂ ਕਰੋ।'],
+     video_call:['ਗਰੁੱਪ ਵੀਡੀਓ ਕਾਲ','Video Call ਟੈਬ ਵਿੱਚ ਕੈਮਰਾ + ਮਾਈਕ ਨਾਲ ਕਾਲ ਸ਼ੁਰੂ ਕਰੋ।'],
+     owner:['ਓਨਰ ਅਤੇ ਐਡਮਿਨ ਕੰਟਰੋਲ','ਐਡਮਿਨ QR ਬਦਲ ਸਕਦੇ ਹਨ ਅਤੇ /admin ਤੋਂ ਸਭ ਕੰਟਰੋਲ ਕਰ ਸਕਦੇ ਹਨ।']},
+ or:{qr:['QR କିମ୍ବା ଲିଙ୍କ୍ ଦ୍ୱାରା ଗ୍ରୁପ୍ ଯୋଗ ଦିଅନ୍ତୁ','Chat with Group ଖୋଲନ୍ତୁ → QR ସ୍କାନ୍ କରନ୍ତୁ କିମ୍ବା ଲିଙ୍କ୍ ସେୟାର କରନ୍ତୁ।'],
+     chat:['ଗ୍ରୁପ୍ ଚାଟ୍ ଓ @username','ପ୍ରଥମ ସଦସ୍ୟ ଯୋଗଦେଲେ ଚାଟ୍ ଖୋଲିଯାଏ। + ଦ୍ୱାରା ଫଟୋ ଓ ଫାଇଲ୍ ପଠାନ୍ତୁ।'],
+     voice_msg:['ଭଏସ୍ ରେକର୍ଡ କରି ପଠାନ୍ତୁ','🎙 ମାଇକ୍ ବଟନ୍ ଦବାଇ ଭଏସ୍ ରେକର୍ଡ କରି ପଠାନ୍ତୁ।'],
+     voice_call:['ଗ୍ରୁପ୍ ଭଏସ୍ କଲ୍','Voice Call ଟ୍ୟାବରେ ମାଇକ୍ ଅନୁମତି ଦେଇ କଲ୍ ଆରମ୍ଭ କରନ୍ତୁ।'],
+     video_call:['ଗ୍ରୁପ୍ ଭିଡିଓ କଲ୍','Video Call ଟ୍ୟାବରେ କ୍ୟାମେରା + ମାଇକ୍ ସହିତ କଲ୍ କରନ୍ତୁ।'],
+     owner:['ଓନର୍ ଓ ଆଡମିନ୍ କଣ୍ଟ୍ରୋଲ୍','ଆଡମିନ୍ QR ବଦଳାଇପାରିବେ ଓ ସଦସ୍ୟ ପରିଚାଳନା କରିପାରିବେ।']},
+ ur:{qr:['QR یا لنک سے گروپ جوائن کریں','Chat with Group کھولیں → QR اسکین کریں یا لنک شیئر کریں۔'],
+     chat:['گروپ چیٹ اور @username','پہلے ممبر کے شامل ہوتے ہی چیٹ کھل جاتی ہے۔ + سے تصویر اور فائل بھیجیں۔'],
+     voice_msg:['وائس ریکارڈ کر کے بھیجیں','🎙 مائیک بٹن دبا کر آواز ریکارڈ کریں اور بھیجیں۔'],
+     voice_call:['گروپ وائس کال','Voice Call ٹیب میں مائیک کی اجازت دے کر کال شروع کریں۔'],
+     video_call:['گروپ ویڈیو کال','Video Call ٹیب میں کیمرہ + مائک کے ساتھ ویڈیو کال کریں۔'],
+     owner:['اونر اور ایڈمن کنٹرولز','ایڈمن QR تبدیل کر سکتے ہیں اور /admin سے سب کنٹرول کر سکتے ہیں۔']}
+};
+let curTutLang=null;
+function renderTutModal(){
+ const cfg=store.get('sv_tutorial')||{enabled:true,default_lang:'en',title:'How to Use SOLVYAONE',subtitle:'Step-by-step guide in English & all Indian languages',steps:[]};
+ if(!curTutLang)curTutLang=cfg.default_lang||'en';
+ const langObj=TUT_LANGS.find(x=>x[0]===curTutLang)||TUT_LANGS[0];
+ $('#tutLangLbl').textContent=langObj[1].split(' ')[0];
+ $('#tutHeadTitle').textContent=cfg.title||'How to Use SOLVYAONE';
+ $('#tutLangPop').innerHTML=TUT_LANGS.map(x=>`<button type="button" class="${x[0]===curTutLang?'sel':''}" data-tl="${x[0]}"><span>${x[1]}</span>${x[0]===curTutLang?'✓':''}</button>`).join('');
+ $$('#tutLangPop button').forEach(b=>b.onclick=()=>{curTutLang=b.dataset.tl;$('#tutLangPop').classList.remove('on');renderTutModal()});
+ const dict=TUT_COPY[curTutLang]||TUT_COPY.en;
+ const icons={qr:'▦',chat:'💬',voice_msg:'🎙',voice_call:'📞',video_call:'📹',owner:'🛡️'};
+ const steps=(cfg.steps&&cfg.steps.length)?cfg.steps:[{id:'qr',on:true},{id:'chat',on:true},{id:'voice_msg',on:true},{id:'voice_call',on:true},{id:'video_call',on:true},{id:'owner',on:true}];
+ $('#tutBody').innerHTML=`<p class="small" style="text-align:left;margin:0 0 14px">${esc(cfg.subtitle||'Step-by-step guide in English & all Indian languages')}</p>`+
+  steps.filter(s=>s.on!==false).map((s,idx)=>{const c=dict[s.id]||TUT_COPY.en[s.id]||[s.title||'Step',''];return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span style="font-size:20px">${icons[s.id]||'✨'}</span><b>${idx+1}. ${esc(c[0])}</b></div><p class="small" style="text-align:left;margin:0;line-height:1.55">${esc(c[1])}</p></div>`}).join('');
+}
+if($('#tutIcon'))$('#tutIcon').onclick=()=>{renderTutModal();$('#tutModal').classList.add('on')};
+if($('#tutBack'))$('#tutBack').onclick=()=>{$('#tutModal').classList.remove('on')};
+if($('#tutLangBtn'))$('#tutLangBtn').onclick=e=>{e.stopPropagation();$('#tutLangPop').classList.toggle('on')};
+document.addEventListener('click',()=>{$('#tutLangPop')&&$('#tutLangPop').classList.remove('on')});
 
 route();
 })();
@@ -514,6 +687,11 @@ route();
         const lh=document.querySelector("#login h1"); if(lh && d.live.title) lh.innerHTML=d.live.title.replace(/\n/g,"<br>");
         const pb=document.querySelector(".plan"); if(pb && d.live.tag) pb.innerHTML=d.live.tag;
         const ft=document.querySelectorAll(".small"); ft.forEach(el=>{if(el.textContent.includes("Founder")&&d.live.footer)el.textContent=d.live.footer});
+      }
+      if(d.tutorial){
+        localStorage.setItem("sv_tutorial", JSON.stringify(d.tutorial));
+        const ti=document.getElementById("tutIcon");
+        if(ti && d.tutorial.enabled===false) ti.hidden=true;
       }
       if(Array.isArray(d.groups) && d.groups.length){
         localStorage.setItem("sv_groups", JSON.stringify(d.groups));
