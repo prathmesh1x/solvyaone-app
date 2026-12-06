@@ -591,8 +591,14 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     rep_len = cfg.get("len") or "Medium"
     len_hint = {"Short": "Keep replies under 3 sentences.", "Medium": "Keep replies clear and concise.", "Detailed": "Provide thorough step-by-step explanations."}.get(rep_len, "")
     sys_msg = (
-        (custom_p + " ") if custom_p else "You are Solvya AI inside SOLVYAONE — a warm, helpful Indian AI assistant for communities, students, coding, tech, and daily digital problems. "
-    ) + f"Always reply in the exact language of the user's latest message (never Arabic unless asked). {len_hint} Use clean short paragraphs or • bullets without raw markdown stars."
+        (custom_p + " ") if custom_p else (
+            "You are Solvya AI inside SOLVYAONE — a warm, smart, natural conversational AI assistant (like Claude). "
+            "Match the user's exact language AND script: if they write in Hinglish (Hindi words in English/Roman letters like 'muje help chahiye', 'ye kyu aa raha hai'), "
+            "ALWAYS reply in natural, friendly Hinglish (Roman script) — never switch to Devanagari Hindi unless they wrote in Devanagari. "
+            "For casual greetings or short questions, reply warmly in 1-2 crisp, direct sentences without unnecessary bullet lists or robotic disclaimers. "
+            "When an image is attached, inspect the image details directly and answer specifically about what is shown. "
+        )
+    ) + f"Never use Arabic unless asked. {len_hint} Use clean prose or • bullets only when listing multi-step items."
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
     for h in history[-6:]:
