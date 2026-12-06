@@ -74,6 +74,7 @@ ai:{model:'Balanced',temp:50,len:'Medium',lang:'Auto',prompt:'',mod:1,sum:1,chat
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
 ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],
 sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},
+group_ui:{show_old_groups:false,snap_label:'⚡ Gang Chat'},
 group_features:[{id:'chat',on:true,title:'Chat',desc:'Real-time chat with @username',icon:'💬'},{id:'voice',on:true,title:'Voice Call',desc:'Group audio room (max 10)',icon:'📞'},{id:'video',on:true,title:'Video Call',desc:'Group video session (max 10)',icon:'📹'},{id:'study',on:true,title:'Study Room',desc:'Questions & notes',icon:'📚'},{id:'ai',on:true,title:'AI Assistant',desc:'Solvya AI helper',icon:'✨'},{id:'events',on:true,title:'Events',desc:'Schedules & meetups',icon:'📅'}],
 tutorial:{enabled:true,default_lang:'en',title:'How to Use SOLVYAONE',subtitle:'Step-by-step guide in English & all Indian languages',steps:[{id:'qr',on:true,title:'Join Group via QR or Link'},{id:'chat',on:true,title:'Group Chat & @username'},{id:'voice_msg',on:true,title:'Record & Send Voice Note'},{id:'voice_call',on:true,title:'Voice Call in Group'},{id:'video_call',on:true,title:'Video Call in Group'},{id:'owner',on:true,title:'Owner & Admin Controls'}]},log:[{m:'Admin panel opened',t:Date.now()}],team:[],spark:[12,18,15,24,20,28,22]};
 let S=Object.assign({},def,ld(K,{})),view='dash',mode='admin',cnt=3,sess=ld('sv_sess_tmp',null);
@@ -91,7 +92,7 @@ function adminLogin(){const i=document.getElementById('aid').value.trim(),p=docu
 function stopCam(){try{if(cam)cam.getTracks().forEach(t=>t.stop())}catch(e){}cam=null;clearInterval(camT)}
 async function startCam(){const m=document.getElementById('qm');try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=document.getElementById('vid');document.getElementById('cv').style.display='block';v.srcObject=cam;await v.play();m.textContent='Point the camera at the QR…';const c=document.createElement('canvas');camT=setInterval(()=>{if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');x.drawImage(v,0,0);const r=window.jsQR&&jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){clearInterval(camT);doLogin(r.data)}},400)}catch(e){m.textContent='Camera not available here. Use Upload QR or enter the code.'}}
 function upQR(inp){const f=inp.files[0],m=document.getElementById('qm');if(!f)return;const img=new Image();img.onload=()=>{const k=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);let r=null;try{r=window.jsQR&&jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height)}catch(e){}if(r&&r.data)doLogin(r.data);else m.textContent='QR not readable. Try a clearer image or enter the code.'};img.onerror=()=>{m.textContent='Could not open this image.'};img.src=URL.createObjectURL(f)}
-function gateView(){if(mode==='site')return `<main><button class="btn g s" onclick="mode='admin';render()">← Back to login</button></main>`+siteView();return `<main><div class="gate"><div class="gh"><div style="font-size:34px">🛡️</div><b style="font-size:22px">SolvyaOne</b><div style="opacity:.85">Admin Console · Sign in to continue</div></div><div class="gt"><button class="${gTab==='a'?'on':''}" onclick="gTab='a';stopCam();render()">Admin</button><button class="${gTab==='t'?'on':''}" onclick="gTab='t';render()">Team Member</button></div><div class="card">${gTab==='a'?`<label class="mu">Admin ID</label><input id="aid" autocomplete="off" placeholder="admin or prathmeshchindhe2008@gmail.com" onkeydown="if(event.key==='Enter')adminLogin()" style="margin-bottom:10px"><label class="mu">Password</label><div style="position:relative;margin-bottom:12px"><input id="apw" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')adminLogin()" style="padding-right:38px"><button type="button" onclick="const e=document.getElementById('apw');e.type=e.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;font-size:15px">👁</button></div><button class="btn" style="width:100%" onclick="adminLogin()">Login as Admin</button>`:`<p class="mu" style="margin-top:0">Team members sign in with the QR given by the admin.</p><div id="cv" style="display:none;margin-bottom:10px"><video id="vid" playsinline muted style="width:100%;border-radius:12px;background:#000"></video></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="startCam()">📷 Scan QR</button><button class="btn g" onclick="document.getElementById('qf').click()">⬆ Upload QR</button></div><input id="qf" type="file" accept="image/*" style="display:none" onchange="upQR(this)"><div id="qm" class="mu" style="margin:10px 0"></div><label class="mu">Or enter member code</label><input id="lc" placeholder="Member code" style="margin:6px 0 10px"><button class="btn g" style="width:100%" onclick="doLogin()">Login with code</button>`}</div><button class="btn g" style="width:100%" onclick="mode='site';render()">🌐 View Main Site</button></div></main>`}
+function gateView(){if(mode==='site')return `<main><button class="btn g s" onclick="mode='admin';render()">← Back to login</button></main>`+siteView();return `<main><div class="gate"><div class="gh"><div style="font-size:34px">🛡️</div><b style="font-size:22px">SolvyaOne</b><div style="opacity:.85">Admin Console · Sign in to continue</div></div><div class="gt"><button class="${gTab==='a'?'on':''}" onclick="gTab='a';stopCam();render()">Admin</button><button class="${gTab==='t'?'on':''}" onclick="gTab='t';render()">Team Member</button></div><div class="card">${gTab==='a'?`<form onsubmit="event.preventDefault();adminLogin()"><label class="mu">Admin ID</label><input id="aid" name="username" autocomplete="username" placeholder="Enter Admin ID" value="${esc(ld('sv_adm_id',''))}" style="margin-bottom:10px"><label class="mu">Password</label><div style="position:relative;margin-bottom:10px"><input id="apw" name="password" type="password" autocomplete="current-password" placeholder="Enter Password" value="${esc(ld('sv_adm_pw',''))}" style="padding-right:38px"><button type="button" onclick="const e=document.getElementById('apw');e.type=e.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;font-size:15px">👁</button></div><label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mu);margin-bottom:12px;cursor:pointer"><input type="checkbox" id="remAdm" ${ld('sv_adm_rem',1)?'checked':''} style="width:auto"> Save login info</label><button type="submit" class="btn" style="width:100%">Login as Admin</button></form>`:`<p class="mu" style="margin-top:0">Team members sign in with the QR given by the admin.</p><div id="cv" style="display:none;margin-bottom:10px"><video id="vid" playsinline muted style="width:100%;border-radius:12px;background:#000"></video></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="startCam()">📷 Scan QR</button><button class="btn g" onclick="document.getElementById('qf').click()">⬆ Upload QR</button></div><input id="qf" type="file" accept="image/*" style="display:none" onchange="upQR(this)"><div id="qm" class="mu" style="margin:10px 0"></div><label class="mu">Or enter member code</label><input id="lc" placeholder="Member code" style="margin:6px 0 10px"><button class="btn g" style="width:100%" onclick="doLogin()">Login with code</button>`}</div><button class="btn g" style="width:100%" onclick="mode='site';render()">🌐 View Main Site</button></div></main>`}
 function clock(){document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})}
 var save=()=>sv(K,S);
 const lg=m=>{S.log.unshift({m,t:Date.now()});S.log=S.log.slice(0,40)};
@@ -131,6 +132,11 @@ groups(){
   const cats=['🎓 Student Groups','🏘 Society Groups','🌍 Public Communities'];
   const cols=['#5b5bf0','#ec4899','#0ea5a4','#f59e0b'];
   return `<h2>Chat with Group &amp; Moderation (${S.groups.length})</h2>
+  <div class="card">
+    <div class="row" style="padding:0 0 8px;border:0"><b>🏠 Main Site Group Hub Control</b></div>
+    <div class="row"><div class="f1"><b>Show Old Groups / Student / Society / Study</b><div class="mu">OFF = Only Gang Chat &amp; Scan/Upload QR on Main Site</div></div>${tg((S.group_ui&&S.group_ui.show_old_groups),`S.group_ui=S.group_ui||{show_old_groups:false,snap_label:'⚡ Gang Chat'};S.group_ui.show_old_groups=!S.group_ui.show_old_groups;save();render()`)}</div>
+    <div class="row" style="gap:8px"><input id="snapLblInp" value="${esc((S.group_ui&&S.group_ui.snap_label)||'⚡ Gang Chat')}" placeholder="Button name (e.g. GangBuzz)"><button class="btn s act" onclick="S.group_ui=S.group_ui||{};S.group_ui.snap_label=document.getElementById('snapLblInp').value.trim()||'⚡ Gang Chat';save();toast('Name saved ✓')">Save</button></div>
+  </div>
   <div class="card">
     <div class="row" style="padding:0 0 8px;border:0"><b>⚙️ Group Features Control</b><button class="btn g s act" onclick="restoreDefaultFeatures()">↻ Restore 6 Features</button></div>
     <div class="mu" style="margin-bottom:6px">Control which tabs/cards appear inside Groups on Main Site</div>
@@ -302,6 +308,12 @@ async function apiAdminLogin(){
     const d = await r.json();
     if(!r.ok){ toast(d.detail || "Wrong ID or password"); return; }
     admTok = d.token;
+    try{
+      const rem = document.getElementById("remAdm")?.checked;
+      sv("sv_adm_rem", rem ? 1 : 0);
+      if(rem){ sv("sv_adm_id", i); sv("sv_adm_pw", p); }
+      else{ localStorage.removeItem("sv_adm_id"); localStorage.removeItem("sv_adm_pw"); }
+    }catch(e){}
     try{ sessionStorage.setItem("sv_adm_tok", admTok); }catch(e){}
     sess = {role:"owner"};
     try{ sessionStorage.setItem("sv_sess", JSON.stringify(sess)); }catch(e){}
@@ -353,7 +365,7 @@ window.save = function(){
     body: JSON.stringify({
       groups:S.groups, groups_seeded:true, posts:S.posts, reports:S.reports, ai:S.ai,
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
-      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, group_features:S.group_features, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, group_features:S.group_features, group_ui:S.group_ui, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
   }).then(r=>{
     lastSaveAt = Date.now();
@@ -373,7 +385,7 @@ window.syncNow = async function(force){
       }
       if(r.ok && (force || (!isSaving && Date.now() - lastSaveAt >= 8000))){
         const st = await r.json();
-        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","group_features","warnings","log","team","spark"].forEach(k=>{
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","group_features","group_ui","warnings","log","team","spark"].forEach(k=>{
           
           if(st[k] !== undefined && st[k] !== null) S[k] = st[k];
         });
