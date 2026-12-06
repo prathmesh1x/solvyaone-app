@@ -219,6 +219,12 @@ html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
 .imglb.on{display:grid}
 .imglb img{max-width:95vw;max-height:85vh;border-radius:14px;object-fit:contain}
 
+
+.msgs{scroll-behavior:smooth}
+.turn-last{min-height:calc(100vh - 230px);display:flex;flex-direction:column}
+.ub-pop{animation:ubUp .28s cubic-bezier(.22,1,.36,1)}
+@keyframes ubUp{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
 </style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head><body>
 
@@ -512,7 +518,11 @@ function newView(v){
   return true}
  if(v==='chat'){curView=v;t.textContent=chat[0].t.slice(0,24);
   const ac=`<button data-a="copy" aria-label="Copy">${I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>')}</button><button data-a="up" aria-label="Good">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="dn" aria-label="Bad" style="transform:rotate(180deg)">${I('<path d="M8 11v9H4v-9zM8 11l4-7c2 0 2 2 2 3l-1 3h6a1 1 0 011 1l-2 7H8"/>')}</button><button data-a="re" aria-label="Retry">${I('<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>')}</button>`;
-  s.innerHTML=`<div class="msgs">${chat.map(m=>m.r==='u'?`<div class="ub">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:(m.t==='__THINK__'?`<div class="ab"><span class="c-dot"></span></div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`)`).join('')}<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p></div>${composer('Reply or hold to talk')}`;
+   let lastU=-1;chat.forEach((m,i2)=>{if(m.r==='u')lastU=i2});
+   const pre=chat.slice(0,lastU).map(m=>m.r==='u'?`<div class="ub">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:`<div class="ab">${fmtMd(m.t)}</div><div class="acts">${ac}</div>`).join('');
+   const cur=chat.slice(lastU).map(m=>m.r==='u'?`<div class="ub ub-pop" id="lastUb">${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="">`:`<div class="ub-file">📎 ${esc(a.name)}</div>`).join('')}${esc(m.t)}</div>`:(m.t==='__THINK__'?`<div class="ab"><span class="c-dot"></span></div>`:`<div class="ab">${fmtMd(m.t)}</div>${window._aiBusy?'':`<div class="acts">${ac}</div>`}`)).join('');
+   s.innerHTML=`<div class="msgs" id="aiMsgs">${pre}<div class="turn-last">${cur}${window._aiBusy?'':'<p class="small" style="text-align:left">SOLVYAONE is AI and can make mistakes.</p>'}</div></div>${composer('Reply or hold to talk')}`;
+   setTimeout(()=>{const lu=$('#lastUb');if(lu)lu.scrollIntoView({behavior:'smooth',block:'start'})},25);
   bindComposer();$$('.acts button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='copy'){try{navigator.clipboard.writeText(chat[chat.length-1].t)}catch(e){}b.classList.add('on')}else if(a==='re')view('chat');else b.classList.toggle('on')});return true}
  if(v==='groups'){curView=v;t.textContent='Chat with Group';return renderGroupHub(-1),true}
  if(v==='allchats'){curView=v;t.textContent='Chats';return renderAllChats(),true}
@@ -929,7 +939,7 @@ const inbox=o=>{const q=store.get('sv_inbox')||[];q.push(o);store.set('sv_inbox'
 const drawAnn=()=>{const b=$('#annbox');if(!b)return;const lv=store.get('sv_live');b.innerHTML=((lv&&lv.ann)||[]).map(a=>`<div class="card" style="margin:0;text-align:left;font-size:15px"><span class="small">Announcement</span><div>${esc(a.t)}</div></div>`).join('')};
 setInterval(drawAnn,3000);
 /* ===== BACK (X) ===== */
-let lvl=0,lcat=0;
+var lvl=0,lcat=0;
 const updX=()=>{const tcfg=store.get('sv_tutorial')||{enabled:true};const ah=$('.apphead');if(ah)ah.style.display=(lvl===2||curView==='allchats'?'none':'flex');$('#gtop').hidden=!(lvl===0&&curView==='home');if($('#tutIcon'))$('#tutIcon').hidden=(tcfg.enabled===false)||!(lvl===0&&curView==='home');$('#xbtn').hidden=!(lvl>0||curView!=='home')};
 const _v=view,_c=catView,_g=groupView;
 view=function(v){_v(v);lvl=0;updX()};
@@ -1145,7 +1155,7 @@ function openQrScannerModal(){
 })();
 
 
-let curChatId=null,pinnedOpen=true,chatFilter='all',chatSearch='';
+var curChatId=null,pinnedOpen=true,chatFilter='all',chatSearch='';
 const loadAiChats=()=>store.get('sv_ai_chats')||[];
 const saveAiChats=arr=>store.set('sv_ai_chats',arr);
 function saveCurAiChat(){
@@ -1271,7 +1281,7 @@ document.addEventListener('click',e=>{
  }
 });
 
-route();
+try{route();}catch(e){try{show('login');}catch(x){}}
 })();
 </script>
 <script>
