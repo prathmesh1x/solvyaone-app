@@ -225,6 +225,14 @@ html,body{overflow-x:hidden;max-width:100vw;touch-action:manipulation}
 .ub-pop{animation:ubUp .28s cubic-bezier(.22,1,.36,1)}
 @keyframes ubUp{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 
+
+.snap-msg{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--sc,#D97757);border-radius:12px;padding:9px 12px;margin-bottom:8px;animation:msgIn .18s ease-out}
+.snap-hdr{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;margin-bottom:3px}
+.snap-u{font-weight:800;letter-spacing:.3px;color:var(--sc,#D97757);text-transform:uppercase}
+.snap-t{color:var(--mut);font-size:10.5px}
+.snap-txt{font-size:14.5px;line-height:1.45;word-break:break-word}
+.snap-deliv{font-size:10.5px;color:var(--mut);margin-top:3px;text-align:right}
+
 </style><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head><body>
 
@@ -418,6 +426,7 @@ const GC=['Student Groups','Society Groups','Public Communities'];
 const gload=()=>store.get('sv_groups')||mem.groups||[],gsave=g=>{mem.groups=g;store.set('sv_groups',g);if(g&&g.length){fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:g[g.length-1]})}).catch(()=>{})}};
 const gget=id=>gload().find(g=>g.id===id);
 const gupd=(id,fn)=>{const a=gload();const tgt=a.find(x=>x.id===id);if(tgt){fn(tgt);mem.groups=a;store.set('sv_groups',a);fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:tgt})}).catch(()=>{})}};
+const glocal=(id,obj)=>{if(!obj)return;const a=gload();const idx=a.findIndex(x=>x.id===id);if(idx>=0)a[idx]=obj;else a.push(obj);mem.groups=a;store.set('sv_groups',a);};
 
 const _AB=/\b(fuck|fucking|fucker|motherfucker|bitch|bastard|asshole|dick|cock|pussy|whore|slut|cunt|nigga|nigger|rape|madarchod|maderchod|bhenchod|behenchod|bhosdike|bhosdi|bsdk|chutiya|chutiye|chut|choot|gandu|gaandu|gaand|gand|harami|haramkhor|kamina|kamine|randi|raand|lauda|loda|lund|suar|kutta|kutte|kutti|mc|bc)\b/i;
 function hasAbuse(t){if(!t)return false;if(_AB.test(t))return true;const c=t.toLowerCase().replace(/[^a-z]/g,'');return /madarchod|bhenchod|behenchod|bhosdike|chutiya|motherfucker|asshole|randi|haramkhor/.test(c);}
@@ -498,8 +507,9 @@ function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=nul
   saveCurAiChat();view('chat');
  };
  $('#mic').onclick=dictate;go.onclick=send;q.oninput=sync;q.onkeydown=e=>{if(e.key==='Enter')send()};sync()}
-let rtcTimer=null,rtcPeers={},rtcRoom=null,gChatTimer=null,qrStream=null,qrScanTimer=null;
+let rtcTimer=null,rtcPeers={},rtcRoom=null,gChatTimer=null,qrStream=null,qrScanTimer=null,gWs=null;
 function stopMedia(){
+ if(gWs){try{gWs.close()}catch(e){}gWs=null}
  if(gChatTimer){clearInterval(gChatTimer);gChatTimer=null}
  if(qrScanTimer){clearInterval(qrScanTimer);qrScanTimer=null}
  if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null}
@@ -564,7 +574,7 @@ function renderGroupHub(catFilter){
     const g={id:'g'+Date.now(),cat:+($('#gcatNew').value||0),name:n,desc:$('#gd').value.trim(),priv:$('#gp').value==='1',code:Math.random().toString(36).slice(2,10),owner:me.username,members:[me.username],reqs:[],msgs:[],events:[],qs:[]};
     showCreateG=false;
     try{const r=await fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(g)});const d=await r.json();if(r.ok&&d.group)Object.assign(g,d.group);}catch(e){}
-    gsave(gload().filter(x=>x.id!==g.id).concat(g));inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview');
+    glocal(g.id,g);inbox({t:'group',v:n});gtab='overview';groupView(g.id,'overview');
   };
   $$('#sheet [data-o]').forEach(b=>b.onclick=async()=>{
     const g=gget(b.dataset.o);if(!g)return;
@@ -587,10 +597,16 @@ function catView(i){
  $$('#sheet [data-o]').forEach(b=>b.onclick=()=>{const g=gget(b.dataset.o);if(g.members.includes(me.username)){gtab='overview';return groupView(g.id,'overview')}
   if(g.priv){if(!g.reqs.includes(me.username))gupd(g.id,x=>x.reqs.push(me.username));catView(i)}else{gupd(g.id,x=>x.members.push(me.username));gtab='overview';groupView(g.id,'overview')}})}
 let gSharedMap={},rejectedCalls={};
+
+const _SCOLS=['#D97757','#0ea5a4','#5b5bf0','#ec4899','#e8930c'];
+const snapCol=u=>{let h=0;for(const c of String(u||'u'))h=(h*31+c.charCodeAt(0))%997;return _SCOLS[h%_SCOLS.length]};
+const snapTime=ts=>{try{return new Date(ts||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+const renderSnapMsgs=ms=>(ms||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="snap-msg" style="--sc:${snapCol(m.u)}"><div class="snap-hdr"><span class="snap-u">@${esc(m.u)}</span><span class="snap-t">${snapTime(m.ts)}</span></div>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin:4px 0">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin:4px 0">📎 ${esc(a.name)}</div>`).join('')}<div class="snap-txt">${esc(m.t)}</div>${me&&m.u===me.username?'<div class="snap-deliv">✓ Delivered</div>':''}</div>`).join('')||'<p class="small">No snaps or messages yet. Say hi 👋</p>';
+
 function groupView(id,tab){
  stopMedia();if(tab)gtab=tab;else if(!gtab)gtab='overview';
  if(!window._gFetched)window._gFetched={};
- if(!window._gFetched[id]){window._gFetched[id]=1;fetch('/api/groups/'+encodeURIComponent(id)).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.group){gupd(id,x=>Object.assign(x,d.group));if(curView==='groups'&&lvl===2&&gtab!=='voice'&&gtab!=='video')groupView(id,gtab);}}).catch(()=>{});}
+ if(!window._gFetched[id]){window._gFetched[id]=1;fetch('/api/groups/'+encodeURIComponent(id)).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.group){glocal(id,d.group);if(curView==='groups'&&lvl===2&&gtab!=='voice'&&gtab!=='video')groupView(id,gtab);}}).catch(()=>{});}
  const g=gget(id);if(!g)return view('groups');
  const own=g.owner===me.username,isMem=(g.members||[]).includes(me.username),s=$('#sheet');$('#vtitle').textContent=g.name;
  const unlocked=(g.members||[]).length>=2;
@@ -653,7 +669,7 @@ function groupView(id,tab){
  } else if(lockedT.includes(gtab)&&!unlocked){
   b=`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:30px;margin-bottom:8px">🔒</div><b>Locked for now</b><p class="small" style="margin-top:6px">Unlocks after the first member joins through your QR or link.</p><button class="pill" id="goOv" style="height:44px;margin-top:10px">← Back to Overview</button></div>`;
  } else if(gtab==='chat'){
-  b=`<div class="msgs g-msgs-big" id="gmsgs">${(g.msgs||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>'}</div>
+  b=`<div class="msgs g-msgs-big" id="gmsgs">${renderSnapMsgs(g.msgs)}</div>
   <div class="typing-bar" id="gTyping"></div>
   <div class="attwrap"><div class="attbar" id="gattbar"></div><div class="attmenu" id="gattmenu"><button type="button" data-gpick="cam">📷 Camera</button><button type="button" data-gpick="img">🖼️ Image / Photo</button><button type="button" data-gpick="file">📎 File / Document</button></div><input type="file" id="gfCam" accept="image/*" capture="environment" hidden><input type="file" id="gfImg" accept="image/*" multiple hidden><input type="file" id="gfDoc" accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.zip,image/*" multiple hidden><div class="composer"><button class="circ" id="gplus" type="button" aria-label="Add">${I('<path d="M12 5v14M5 12h14"/>')}</button><input id="gi" type="search" autocomplete="off" autocapitalize="sentences" data-form-type="other" placeholder="Message as @${esc(me.username)}…"><button class="circ send" id="gsend" aria-label="Send">${I('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>`;
  } else if(gtab==='voice'||gtab==='video'){
@@ -730,7 +746,7 @@ function groupView(id,tab){
  if($('#topQr'))$('#topQr').onclick=()=>{gtab='overview';groupView(id,'overview');setTimeout(()=>$('#invCard')&&$('#invCard').scrollIntoView({behavior:'smooth'}),80)};
  if($('#topLv'))$('#topLv').onclick=async()=>{try{await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'leave',target:me.username})})}catch(e){}gupd(id,x=>{x.members=(x.members||[]).filter(u=>u!==me.username)});view('groups')};
  if($('#topJoin'))$('#topJoin').onclick=async()=>{
-  try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,from_scanner:true})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}}catch(e){}
+  try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,from_scanner:true})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);groupView(id,'overview')}}catch(e){}
  };
  if($('#cl'))$('#cl').onclick=()=>{gSharedMap[id]=1;try{navigator.clipboard.writeText(link)}catch(e){}$('#cl').textContent='Copied ✓';groupView(id,'overview')};
  if($('#dlQr'))$('#dlQr').onclick=async()=>{
@@ -738,12 +754,12 @@ function groupView(id,tab){
  };
  if($('#waSh'))$('#waSh').onclick=()=>{gSharedMap[id]=1;window.open('https://wa.me/?text='+encodeURIComponent('Join '+g.name+' on SOLVYAONE: '+link),'_blank');groupView(id,'overview')};
  if($('#rgBtn'))$('#rgBtn').onclick=async()=>{
-  try{const r=await fetch('/api/groups/regen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}}catch(e){}
+  try{const r=await fetch('/api/groups/regen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);groupView(id,'overview')}}catch(e){}
  };
  if($('#scanTestBtn'))$('#scanTestBtn').onclick=async()=>{
   const u=($('#scanTestUn').value||'').trim().toLowerCase().replace(/[^a-z0-9_]/g,'');
   if(u.length<3){alert('Enter a valid @username (min 3 chars)');return}
-  try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:g.code,group_id:id,username:u,from_scanner:true})});const d=await r.json();if(!r.ok){alert(d.detail||'Cannot join');return}gupd(id,x=>Object.assign(x,d.group));groupView(id,'overview')}catch(e){}
+  try{const r=await fetch('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:g.code,group_id:id,username:u,from_scanner:true})});const d=await r.json();if(!r.ok){alert(d.detail||'Cannot join');return}glocal(id,d.group);groupView(id,'overview')}catch(e){}
  };
  $$('.fcard').forEach(el=>el.onclick=()=>{const fg=el.dataset.fg;if(!unlocked){alert('🔒 Locked: unlocks after the first member joins via QR or link');return}groupView(id,fg)});
  $$('.tabs button').forEach(x=>x.onclick=()=>groupView(id,x.dataset.t));
@@ -757,35 +773,50 @@ function groupView(id,tab){
   ['#gfCam','#gfImg','#gfDoc'].forEach(fid=>{const el=$(fid);if(el)el.onchange=()=>{readPickedFiles(el.files,()=>drawAttBar('#gattbar'));el.value=''}});
   let lastTyp=0;
   gi.oninput=()=>{if(Date.now()-lastTyp>1800){lastTyp=Date.now();fetch('/api/groups/typing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username})}).catch(()=>{})}};
-  const renderMsgsHtml=ms=>(ms||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
   const f=async()=>{
    const t=gi.value.trim();const atts=pendingAtts.slice();if(!t&&!atts.length)return;
    if(hasAbuse(t)){gi.value='';alert('⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.');return}
    pendingAtts=[];gi.value='';drawAttBar('#gattbar');
+   // Instant optimistic Snapchat-style render
+   const curG=gget(id);if(curG){curG.msgs=curG.msgs||[];curG.msgs.push({u:me.username,t:t||(atts.length?'Shared snap':''),atts,ts:Date.now()});glocal(id,curG);if($('#gmsgs')){$('#gmsgs').innerHTML=renderSnapMsgs(curG.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}}
    try{
-    const r=await fetch('/api/groups/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,text:t||(atts.length?'Shared attachment':''),attachments:atts})});
+    const r=await fetch('/api/groups/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,text:t||(atts.length?'Shared snap':''),attachments:atts})});
     const d=await r.json();
     if(!r.ok){alert(d.detail||'Blocked');return}
-    if(d.group){gupd(id,x=>Object.assign(x,d.group));if($('#gmsgs')){$('#gmsgs').innerHTML=renderMsgsHtml(d.group.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}return}
+    if(d.group){glocal(id,d.group);if($('#gmsgs')){$('#gmsgs').innerHTML=renderSnapMsgs(d.group.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}return}
    }catch(e){}
-   gupd(id,x=>x.msgs.push({u:me.username,t:t||(atts.length?'Shared attachment':''),atts,ts:Date.now()}));groupView(id,'chat');
   };
   $('#gsend').onclick=f;gi.onkeydown=e=>{if(e.key==='Enter')f()};
  }
 
  if(gtab==='chat'||gtab==='overview'){
+  try{
+   gWs=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/group/'+encodeURIComponent(id));
+   gWs.onmessage=ev=>{
+    try{
+     const msg=JSON.parse(ev.data);
+     if(msg.type==='msg'&&msg.group){
+      glocal(id,msg.group);
+      if(gtab==='chat'&&$('#gmsgs')){$('#gmsgs').innerHTML=renderSnapMsgs(msg.group.msgs);$('#gmsgs').scrollTop=$('#gmsgs').scrollHeight}
+     }else if(msg.type==='typing'&&msg.username&&msg.username.toLowerCase()!==me.username.toLowerCase()&&$('#gTyping')){
+      $('#gTyping').textContent='@'+msg.username+' is typing…';
+      clearTimeout(window._typClr);window._typClr=setTimeout(()=>{if($('#gTyping'))$('#gTyping').textContent=''},2500);
+     }
+    }catch(e){}
+   };
+  }catch(e){}
   gChatTimer=setInterval(async()=>{
    try{
     const r=await fetch('/api/groups/'+encodeURIComponent(id));if(!r.ok)return;const d=await r.json();if(!d.group)return;
     const prev=gget(id);const pm=(prev&&prev.msgs||[]).length,nm=(d.group.msgs||[]).length;
-    gupd(id,x=>Object.assign(x,d.group));
+    glocal(id,d.group);
     if(gtab==='chat'){
      if($('#gTyping')){
       const ty=(d.typing||[]).filter(u=>u.toLowerCase()!==me.username.toLowerCase());
       $('#gTyping').textContent=ty.length?(ty.map(u=>'@'+u).join(', ')+' is typing…'):'';
      }
      if($('#gmsgs')&&nm!==pm){
-      $('#gmsgs').innerHTML=(d.group.msgs||[]).map(m=>m.u==='system'?`<div class="small" style="margin:6px auto;background:var(--bg2);padding:5px 12px;border-radius:999px">${esc(m.t)}</div>`:`<div class="gm"><b>@${esc(m.u)}</b>${(m.atts||[]).map(a=>a.data?`<img class="ub-img" src="${a.data}" alt="" style="margin-top:6px">`:`<div class="ub-file" style="background:var(--bg2);color:var(--ink);margin-top:4px">📎 ${esc(a.name)}</div>`).join('')}<div>${esc(m.t)}</div></div>`).join('')||'<p class="small">No messages yet. Say hello.</p>';
+      $('#gmsgs').innerHTML=renderSnapMsgs(d.group.msgs);
       $('#gmsgs').scrollTop=$('#gmsgs').scrollHeight;
      }
     }else if(gtab==='overview'&&prev&&(prev.members||[]).length!==(d.group.members||[]).length){
@@ -921,11 +952,11 @@ function groupView(id,tab){
   $('#cend').onclick=()=>{stopMedia();groupView(id,gtab)};
  }
 
- if($('#sp'))$('#sp').onclick=async()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}try{const r=await fetch('/api/groups/study',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,kind:$('#sk').value,text:t})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'study')}}catch(e){}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));groupView(id,'study')};
- if($('#ea'))$('#ea').onclick=async()=>{const t=$('#et').value.trim();if(!t)return;try{const r=await fetch('/api/groups/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,title:t,date:$('#ed').value||'No date'})});const d=await r.json();if(r.ok&&d.group){gupd(id,x=>Object.assign(x,d.group));return groupView(id,'events')}}catch(e){}gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
- $$('[data-ok]').forEach(x=>x.onclick=async()=>{const u=x.dataset.ok;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'approve',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
- $$('[data-no]').forEach(x=>x.onclick=async()=>{const u=x.dataset.no;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'reject',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u)});groupView(id)});
- $$('[data-rm]').forEach(x=>x.onclick=async()=>{const u=x.dataset.rm;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'remove',target:u})});const d=await r.json();if(r.ok&&d.group){gupd(id,g=>Object.assign(g,d.group));return groupView(id,'members')}}catch(e){}gupd(id,g=>{g.members=(g.members||[]).filter(r=>r!==u)});groupView(id,'members')});
+ if($('#sp'))$('#sp').onclick=async()=>{const t=$('#st').value.trim();if(!t)return;if(hasAbuse(t)){alert('⚠️ Abusive language is strictly not allowed.');return}try{const r=await fetch('/api/groups/study',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,username:me.username,kind:$('#sk').value,text:t})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);return groupView(id,'study')}}catch(e){}gupd(id,x=>x.qs.unshift({k:$('#sk').value,u:me.username,t}));groupView(id,'study')};
+ if($('#ea'))$('#ea').onclick=async()=>{const t=$('#et').value.trim();if(!t)return;try{const r=await fetch('/api/groups/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,title:t,date:$('#ed').value||'No date'})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);return groupView(id,'events')}}catch(e){}gupd(id,x=>x.events.push({t,d:$('#ed').value||'No date'}));groupView(id,'events')};
+ $$('[data-ok]').forEach(x=>x.onclick=async()=>{const u=x.dataset.ok;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'approve',target:u})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u);if(!(g.members||[]).includes(u)){g.members.push(u);g.msgs.push({u:'system',t:'@'+u+' joined via QR 👋',ts:Date.now()})}});groupView(id)});
+ $$('[data-no]').forEach(x=>x.onclick=async()=>{const u=x.dataset.no;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'reject',target:u})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);return groupView(id)}}catch(e){}gupd(id,g=>{g.reqs=(g.reqs||[]).filter(r=>r!==u)});groupView(id)});
+ $$('[data-rm]').forEach(x=>x.onclick=async()=>{const u=x.dataset.rm;try{const r=await fetch('/api/groups/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id,action:'remove',target:u})});const d=await r.json();if(r.ok&&d.group){glocal(id,d.group);return groupView(id,'members')}}catch(e){}gupd(id,g=>{g.members=(g.members||[]).filter(r=>r!==u)});groupView(id,'members')});
 }
 $('#menu').onclick=()=>{renderDrawerChats();$('#drawer').classList.add('on')};if($('#dSetBtn'))$('#dSetBtn').onclick=()=>{$('#drawer').classList.remove('on');view('settings')};if($('#dNewChat'))$('#dNewChat').onclick=()=>{$('#drawer').classList.remove('on');view('home')};
 $('#dshade').onclick=()=>$('#drawer').classList.remove('on');
@@ -1075,8 +1106,7 @@ async function joinByQrText(raw){
   const d=await r.json();
   if(!r.ok){alert(d.detail||'Invalid or expired group link');return false}
   if(d.group){
-   gupd(d.group.id,x=>Object.assign(x,d.group));
-   if(!gget(d.group.id))gsave(gload().concat(d.group));
+   glocal(d.group.id,d.group);
    stopMedia();const qm=$('#qrMod');if(qm)qm.classList.remove('on');
    gtab=callTab||'overview';groupView(d.group.id,gtab);if(callTab)setTimeout(()=>$('#cs')&&$('#cs').click(),250);return true;
   }
