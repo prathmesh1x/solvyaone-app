@@ -297,6 +297,11 @@ async def serve_home():
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 
+@app.get("/group-chat")
+async def serve_group_chat():
+    return FileResponse(str(STATIC_DIR / "group-chat.html"))
+
+
 @app.get("/group/{code}")
 async def serve_group_link(code: str):
     return FileResponse(str(STATIC_DIR / "index.html"))
