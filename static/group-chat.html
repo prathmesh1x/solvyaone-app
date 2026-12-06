@@ -1223,6 +1223,8 @@ applyWall();renderStack();renderSub();
         if(r.ok){ const d = await r.json(); if(d.group) renderServerMsgs(d.group.msgs || []); }
       }catch(e){}
     }, 1200);
+    const qc = new URLSearchParams(location.search).get("call");
+    if(qc === "voice" || qc === "video"){ setTimeout(()=>openLobby(qc === "video"), 300); }
   }
 
   // Override sendMsg to also persist to /api/groups/message (with Admin abuse filter!)

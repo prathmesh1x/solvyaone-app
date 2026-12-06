@@ -489,10 +489,23 @@ function bindComposer(){const q=$('#q'),go=$('#go'),pm=$('#attmenu');let rec=nul
   saveCurAiChat();view('chat');
   const qEl=$('#q');if(qEl){qEl.placeholder='Sending…';}sync();
   let full='Try again.';
-  try{
-   const r=await fetch('/api/chat',{method:'POST',signal:window._aiAbort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts})});
-   const d=await r.json();full=d.reply||'Try again.';
-  }catch(e){full=(e.name==='AbortError')?'Stopped.':'Network error — please try again.';}
+  const bodyStr=JSON.stringify({question:t||'Analyze attached file',history:chat.slice(-8,-1).filter(m=>m.t!=='__THINK__').map(m=>({r:m.r,t:m.t})),username:(me&&me.username)||'guest',attachments:atts});
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const r=await fetch('/api/chat',{method:'POST',signal:window._aiAbort.signal,headers:{'Content-Type':'application/json'},body:bodyStr});
+    const raw=await r.text();let d={};try{d=JSON.parse(raw)}catch(px){}
+    if(!r.ok){
+     full=d.detail||('Server error ('+r.status+') — tap Retry ↻.');
+     if(r.status>=500)fetch('/api/alerts/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'AI HTTP '+r.status,msg:raw.slice(0,160),page:'/api/chat',fix_hint:'Open Admin -> AI Settings and verify API keys / model.'})}).catch(()=>{});
+     break;
+    }
+    full=d.reply||'Try again.';break;
+   }catch(e){
+    if(e.name==='AbortError'){full='Stopped.';break;}
+    if(attempt===0){await new Promise(res=>setTimeout(res,700));continue;}
+    full='Connection interrupted — tap Retry ↻ below.';
+   }
+  }
   // Smooth word-by-word Claude streaming reveal
   const words=full.split(/(\s+)/);let cur='';
   const abs=$$('.ab');const lastAb=abs[abs.length-1];
@@ -1127,6 +1140,11 @@ async function joinByQrText(raw){
   if(d.group){
    glocal(d.group.id,d.group);
    stopMedia();const qm=$('#qrMod');if(qm)qm.classList.remove('on');
+   const gui=store.get('sv_group_ui')||{show_old_groups:false};
+   if(!gui.show_old_groups){
+    location.href='/group-chat?id='+encodeURIComponent(d.group.id)+(callTab?'&call='+callTab:'');
+    return true;
+   }
    gtab=callTab||'overview';groupView(d.group.id,gtab);if(callTab)setTimeout(()=>$('#cs')&&$('#cs').click(),250);return true;
   }
  }catch(e){alert('Network error joining group');}
@@ -1329,6 +1347,17 @@ document.addEventListener('click',e=>{
   lb.querySelector('img').src=im.src;lb.classList.add('on');
  }
 });
+
+
+(function(){
+ let lastErrAt=0;
+ const sendErr=(t,m)=>{
+  if(Date.now()-lastErrAt<6000)return;lastErrAt=Date.now();
+  fetch('/api/alerts/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:t,msg:String(m||'').slice(0,200),page:location.pathname+location.hash,fix_hint:'Check Admin -> Bug Alerts for details or clear browser cache.'})}).catch(()=>{});
+ };
+ window.addEventListener('error',e=>sendErr('JS Error',e.message+' ('+(e.lineno||0)+')'));
+ window.addEventListener('unhandledrejection',e=>sendErr('Promise Error',e.reason&&e.reason.message?e.reason.message:e.reason));
+})();
 
 try{route();}catch(e){try{show('login');}catch(x){}}
 })();
