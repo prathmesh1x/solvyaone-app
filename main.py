@@ -108,6 +108,7 @@ _MEM_STATE: Dict[str, Any] = {
     "live": {"title": "Connect. Learn. Solve. Grow.", "tag": "SOLVYAONE", "body": "Communities, groups, instant connect & Solvya AI in one place.", "ann": [], "at": int(time.time() * 1000)},
     "sec": {"twofa": 1, "ip": 0, "lock": 1},
     "money": {"ads": True, "payments": False},
+    "group_ui": {"show_old_groups": False, "snap_label": "⚡ Gang Chat"},
     "group_features": [
         {"id": "chat", "on": True, "title": "Chat", "desc": "Real-time chat with @username", "icon": "💬"},
         {"id": "voice", "on": True, "title": "Voice Call", "desc": "Group audio room (max 10)", "icon": "📞"},
@@ -189,7 +190,7 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
-    if not _MEM_STATE.get("groups_seeded", "group_features"):
+    if not _MEM_STATE.get("groups_seeded", "group_features", "group_ui"):
         _MEM_STATE["groups_seeded"] = True
         if not _MEM_STATE.get("groups"):
             _MEM_STATE["groups"] = [
@@ -377,6 +378,7 @@ async def get_public():
         "plans": st.get("plans") or [],
         "font": st.get("font") or "Inter",
         "groups": st.get("groups") or [],
+        "group_ui": st.get("group_ui") or {"show_old_groups": False, "snap_label": "⚡ Gang Chat"},
         "group_features": st.get("group_features") or DEFAULT_STATE.get("group_features") or [],
         "tutorial": st.get("tutorial") or DEFAULT_STATE.get("tutorial") or {},
     }
