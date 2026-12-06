@@ -192,7 +192,7 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
-    if not _MEM_STATE.get("groups_seeded", "group_features", "group_ui", "alerts", "ntfy_topic"):
+    if not _MEM_STATE.get("groups_seeded"):
         _MEM_STATE["groups_seeded"] = True
         if not _MEM_STATE.get("groups"):
             _MEM_STATE["groups"] = [
