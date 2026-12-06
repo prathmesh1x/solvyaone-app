@@ -137,6 +137,8 @@ _MEM_STATE: Dict[str, Any] = {
     "email_map": {},
     "user_emails": {},
     "banned_users": [],
+    "alerts": [],
+    "ntfy_topic": os.getenv("NTFY_TOPIC", ""),
 }
 
 
@@ -190,7 +192,7 @@ async def _load_state() -> Dict[str, Any]:
                     _MEM_STATE = merged
         except Exception:
             pass
-    if not _MEM_STATE.get("groups_seeded", "group_features", "group_ui"):
+    if not _MEM_STATE.get("groups_seeded", "group_features", "group_ui", "alerts", "ntfy_topic"):
         _MEM_STATE["groups_seeded"] = True
         if not _MEM_STATE.get("groups"):
             _MEM_STATE["groups"] = [
@@ -587,7 +589,7 @@ async def regen_group_invite(request: Request):
 # --- Real Multi-Model AI Chat ---
 class ChatReq(BaseModel):
     question: str = ""
-    history: List[Dict[str, str]] = []
+    history: List[Dict[str, Any]] = []
     username: Optional[str] = None
     attachments: List[Dict[str, Any]] = []
 
@@ -736,11 +738,19 @@ async def chat_api(req: ChatReq):
     if _has_abuse(req.question):
         await _log_abuse((req.username or "user").lstrip("@"), "Solvya AI", req.question)
         raise HTTPException(400, "⚠️ Abusive or inappropriate language is strictly not allowed on SOLVYAONE.")
-    st = await _load_state()
-    ai_cfg = st.get("ai") or {}
-    temp_pct = int(ai_cfg.get("temp") or 50)
-    ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
-    return {"reply": ans}
+    try:
+        st = await _load_state()
+        ai_cfg = st.get("ai") or {}
+        temp_pct = int(ai_cfg.get("temp") or 50)
+        ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
+        if ans.startswith("AI service error"):
+            await _push_alert("AI Error", ans, "/api/chat", "Check GROQ_API_KEY / GEMINI_API_KEY in Render Environment or switch AI model in Admin.")
+        return {"reply": ans}
+    except HTTPException:
+        raise
+    except Exception as ex:
+        await _push_alert("AI Crash", str(ex), "/api/chat", "Check Render logs or restart service in Render Dashboard.")
+        return {"reply": "AI server busy — please tap Retry ↻."}
 
 
 
@@ -982,6 +992,58 @@ async def rtc_leave(request: Request):
         _RTC_ROOMS[gid].pop(un, None)
     _RTC_QUEUE.pop(f"{gid}:{un}", None)
     return {"ok": True}
+
+
+
+async def _push_alert(err_type: str, msg: str, page: str = "app", fix_hint: str = ""):
+    try:
+        st = await _load_state()
+        alerts = list(st.get("alerts") or [])
+        item = {
+            "id": "al_" + secrets.token_hex(4),
+            "type": err_type[:40],
+            "msg": str(msg)[:300],
+            "page": str(page)[:80],
+            "fix_hint": fix_hint or "Check Render logs or API keys in /admin.",
+            "ts": int(time.time() * 1000),
+            "resolved": False,
+        }
+        alerts.insert(0, item)
+        st["alerts"] = alerts[:50]
+        await _save_state(st)
+        topic = (st.get("ntfy_topic") or os.getenv("NTFY_TOPIC") or "").strip()
+        if topic:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                await client.post(
+                    f"https://ntfy.sh/{topic}",
+                    headers={"Title": f"SOLVYAONE Alert: {err_type}", "Priority": "high", "Tags": "warning"},
+                    content=f"{msg[:180]}\nFix: {item['fix_hint']}",
+                )
+    except Exception:
+        pass
+
+
+@app.post("/api/alerts/report")
+async def report_client_alert(request: Request):
+    b = await request.json()
+    et = str(b.get("type") or "Client Error")
+    msg = str(b.get("msg") or "Unknown error")
+    pg = str(b.get("page") or "/")
+    hint = str(b.get("fix_hint") or "Refresh page or check Admin -> AI Settings.")
+    await _push_alert(et, msg, pg, hint)
+    return {"ok": True}
+
+
+@app.post("/api/alerts/test")
+async def test_alert_push(request: Request, x_solvya_admin: Optional[str] = Header(None)):
+    st = await _require_admin(x_solvya_admin)
+    b = await request.json()
+    topic = str(b.get("ntfy_topic") or st.get("ntfy_topic") or "").strip()
+    if topic:
+        st["ntfy_topic"] = topic
+        await _save_state(st)
+    await _push_alert("Test Alert", "SOLVYAONE instant bug alert system is active!", "/admin", "Everything is working properly.")
+    return {"ok": True, "ntfy_sent": bool(topic)}
 
 
 # --- Admin API ---
