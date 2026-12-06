@@ -419,7 +419,7 @@ Object.assign(sfx,{success:()=>{tone(523,523,.12,"triangle",.8);tone(659,659,.12
 function sparks(b){const r=b.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;b.classList.remove("rip");void b.offsetWidth;b.classList.add("rip");
   for(let i=0;i<12;i++){const s=document.createElement("i");s.className="sp";s.style.left=cx+"px";s.style.top=cy+"px";s.style.background=i%2?"#fffc00":"#fff";const a=Math.random()*6.28,d=30+Math.random()*40;s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",Math.sin(a)*d-20+"px");document.body.appendChild(s);s.onanimationend=()=>s.remove()}}
 /* ---------- Data ---------- */
-const bots=[["Rahul","#ff7a45"],["Priya","#ff5fa2"],["Aman","#35c46b"],["Sneha","#b57cff"],["Vikram","#2fb8ff"],["Neha","#ffb020"],["Karan","#ff5d5d"],["Isha","#20c9b0"],["Arjun","#9aa7ff"]];
+const bots=[];
 const MAX=20,admins=new Set(["You"]),muted=new Set();let locked=false,memberInvite=true,GNAME="Gang Chat",GCODE=null,inChat=false;
 let PROF={name:"You",img:null},GPHOTO=null,GDESC="",ctx=null;try{const p=JSON.parse(localStorage.getItem("gc-prof")||"null");if(p&&p.name)PROF.name=p.name}catch(e){}
 const MORE=[["Diya","#ff8fab"],["Rohit","#7dd3fc"],["Meera","#c4b5fd"],["Dev","#fbbf24"],["Kabir","#34d399"],["Anaya","#f472b6"],["Yash","#fb923c"],["Tanya","#a3e635"],["Ishaan","#60a5fa"],["Zoya","#f87171"]];
@@ -478,10 +478,7 @@ function sendMsg(content,kind){
   A();sfx.send();sparks(send);
   send.classList.remove("fly");void send.offsetWidth;send.classList.add("fly");
   const o=say("You","#2f7bff",content,true);
-  setTimeout(()=>tick(o,"d"),40);
-  const who=bots.filter(b=>!muted.has(b[0])).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3));
-  setTimeout(()=>{tick(o,"seen");who.forEach((b,i)=>{const a=el("","","i");a.textContent=b[0][0];a.style.background=b[1];a.style.animationDelay=i*90+"ms";o.sn.appendChild(a)})},350);
-  const pool=R2[kind]||replies;who.forEach((b,i)=>botSay(b,pick(pool),wait(350,800)+i*wait(500,900)));
+  setTimeout(()=>tick(o,"d"),60);
 }
 function go(){const v=inp.value.trim();if(!v)return;inp.value="";send.classList.remove("on");
   if(ctx&&ctx.mode==="edit"){ctx.tx.textContent=v;if(!ctx.b.querySelector(".edtag"))ctx.b.appendChild(el("edtag","edited","span"));sfx.pick();setCtx(null);return}
@@ -852,12 +849,7 @@ function enterChat(created){
 }
 /* ---------- Chat start ---------- */
 function startChat(created){
-  renderSub();sys("Today");sys(created?GNAME+" · You created this group · "+(bots.length+1)+" members":"You joined "+GNAME+" · "+(bots.length+1)+" members now");
-  botSay(bots[0],"Hello guys! What's up?",400);
-  botSay(bots[1],"Seen the new design? 😍",1700);
-  botSay(bots[2],"🔥🔥",3000);
-  setTimeout(()=>{const v=voice(null,7,3);say("Priya","#ff5fa2",v,false)},4200);
-  (function idle(){setTimeout(()=>{if(!typers.size&&!C&&!locked&&bots.length)botSay(pick(bots),pick(replies),0);idle()},wait(9000,16000))})();
+  renderSub();sys("Today");sys(created?GNAME+" · Share QR or invite link so friends can join":"You joined "+GNAME);
 }
 
 /* ---------- v2: reply / edit / delete, profile, group info, bubble style ---------- */
@@ -1150,6 +1142,12 @@ applyWall();renderStack();renderSub();
     setTimeout(()=>{ $("setup").hidden = true; }, 400);
     $("gname").textContent = GNAME;
     $("cname").textContent = GNAME;
+    const mcols = ["#ff7a45","#ff5fa2","#35c46b","#b57cff","#2fb8ff","#ffb020"];
+    bots.length = 0;
+    (g.members || []).forEach((un, idx) => {
+      if(un && un !== myUser && un !== "solvyaone") bots.push(["@" + un, mcols[idx % mcols.length]]);
+    });
+    renderStack(); renderSub();
     inChat = true;
     // Join on server if not member
     if(myUser !== "guest"){
