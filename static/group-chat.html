@@ -330,6 +330,31 @@ button:active .ic svg{scale:1.25}
 .tkn .cn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 13px system-ui;box-shadow:inset 0 0 0 4px rgba(255,255,255,.35),0 4px 12px rgba(0,0,0,.25);animation:coinY 2.4s infinite ease-in-out;flex:none}
 @keyframes coinY{0%,100%{scale:1 1}50%{scale:.25 1}}
 .ic-coin svg{animation:coinY 2.2s infinite ease-in-out}
+
+.call{position:absolute;inset:0;z-index:20;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 42px) 14px calc(env(safe-area-inset-bottom,0px) + 18px);opacity:0;pointer-events:none;transform:scale(1.04);transition:opacity .3s,transform .3s}
+:root[data-theme="dark"] .call{background:linear-gradient(160deg,#1c1c2e,#0a0a14 75%);color:#fff}
+.call.show{opacity:1;pointer-events:auto;transform:none}
+.call h3{font-size:20px;font-weight:900;position:relative;z-index:2}.call .st{opacity:.75;font-size:13.5px;margin:2px 0 12px;position:relative;z-index:2}
+.rg{position:absolute;top:calc(env(safe-area-inset-top,0px) + 28px);width:76px;height:76px;border-radius:50%;border:2.5px solid var(--accent);opacity:0;pointer-events:none}
+.call.ring .rg{animation:rg2 1.6s infinite}
+@keyframes rg2{from{opacity:.85;transform:scale(.75)}to{opacity:0;transform:scale(1.75)}}
+.grid{flex:1;width:100%;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(130px,1fr);gap:10px;align-content:center;padding:6px 0}
+.tile{border-radius:20px;display:grid;place-items:center;font-size:32px;font-weight:900;color:#fff;position:relative;overflow:hidden;cursor:pointer;aspect-ratio:1/1;width:100%;max-height:100%;margin:auto;transition:box-shadow .25s,transform .2s;background:linear-gradient(145deg,color-mix(in srgb,var(--c) 78%,#111),color-mix(in srgb,var(--c) 38%,#111));box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.tile small{position:absolute;left:10px;bottom:8px;font-size:12px;font-weight:700;background:rgba(0,0,0,.55);color:#fff;padding:3px 9px;border-radius:999px;z-index:2}
+.tile.sp2{box-shadow:0 0 0 3px var(--accent),0 0 22px rgba(255,252,0,.55)}
+.tile.focus{grid-column:1/-1;aspect-ratio:auto;height:100%;min-height:320px;max-height:100%;border-radius:24px}
+.grid.has-focus .tile:not(.focus){display:none}
+.call:not(.video) .tile{border-radius:20px;width:100%;height:auto;aspect-ratio:1/1;font-size:30px}
+.call:not(.video) .grid{grid-template-columns:repeat(2,1fr);max-height:none}
+.call:not(.video) .tile small{display:block;position:absolute}
+#selfv{display:none!important}
+.ctl{display:flex;gap:14px;margin-top:auto;padding-top:12px;position:relative;z-index:2}
+.ctl button{width:54px;height:54px;border-radius:50%;background:var(--ib);color:var(--text);font-size:21px;box-shadow:0 4px 12px rgba(0,0,0,.12);transition:transform .15s,background .2s}
+:root[data-theme="dark"] .ctl button{background:rgba(255,255,255,.15);color:#fff}
+.ctl button:active{transform:scale(.88)}.ctl button.off{background:var(--accent);color:var(--ink)}
+.ctl .end{background:#ff3b30!important;color:#fff!important}
+
 </style>
 </head>
 <body>
@@ -594,13 +619,32 @@ $("sheet").onclick=e=>{if(e.target===$("sheet"))$("sheet").classList.remove("o")
 /* ---------- Voice / Video call ---------- */
 let C=null;
 function call(video,code){$("cname").textContent=GNAME;
-  A();const o=$("call");o.className="call show ring"+(video?" video":"");$("cs").textContent="Ringing…";
-  $("grid").innerHTML="";bots.slice(0,6).forEach(([n,c])=>{const t=el("tile",n[0]);t.style.setProperty("--c",c);t.appendChild(el("","","small")).textContent=n;$("grid").appendChild(t)});
+  A();const o=$("call"),gr=$("grid");o.className="call show ring"+(video?" video":"");$("cs").textContent="Ringing…";
+  gr.classList.remove("has-focus");gr.innerHTML="";
+  const addTile=(label,col,isMe)=>{
+   const t=el("tile",(label||"U").replace(/^@/,"")[0].toUpperCase());
+   t.style.setProperty("--c",col);
+   const sm=el("","","small");sm.textContent=label+(isMe?" (You)":"");t.appendChild(sm);
+   t.onclick=()=>{
+    const was=t.classList.contains("focus");
+    [...gr.children].forEach(x=>x.classList.remove("focus"));
+    if(!was){t.classList.add("focus");gr.classList.add("has-focus");}
+    else gr.classList.remove("has-focus");
+   };
+   gr.appendChild(t);return t;
+  };
+  const myTile=addTile(PROF.name,"#2f7bff",true);
+  bots.slice(0,9).forEach(([n,c])=>addTile(n,c,false));
   const k=C={video,code:code||newCode(),t0:0,ring:setInterval(sfx.ring,1700)};sfx.ring();
   setTimeout(()=>{if(C!==k)return;clearInterval(k.ring);o.classList.remove("ring");k.t0=Date.now();
-    k.iv=setInterval(()=>{$("cs").textContent=(video?"Video call · ":"Voice call · ")+fmt((Date.now()-k.t0)/1000);const t=[...$("grid").children];t.forEach(x=>x.classList.remove("sp2"));pick(t).classList.add("sp2")},800)},1600);
+    k.iv=setInterval(()=>{$("cs").textContent=(video?"Video call · ":"Voice call · ")+fmt((Date.now()-k.t0)/1000);const t=[...gr.children];if(t.length){t.forEach(x=>x.classList.remove("sp2"));pick(t).classList.add("sp2")}},800)},1400);
   $("cm").className="";$("csp").className="";$("cc").className="";
-  if(video)navigator.mediaDevices.getUserMedia({video:true}).then(s=>{if(C!==k){s.getTracks().forEach(t=>t.stop());return}k.stream=s;$("selfv").srcObject=s}).catch(()=>{$("cs").textContent="Camera permission denied"});
+  if(video)navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(s=>{
+   if(C!==k){s.getTracks().forEach(t=>t.stop());return}
+   k.stream=s;
+   const mv=document.createElement("video");mv.autoplay=true;mv.muted=true;mv.playsInline=true;mv.srcObject=s;
+   myTile.prepend(mv);mv.play().catch(()=>{});
+  }).catch(()=>{$("cs").textContent="Camera permission denied"});
 }
 function endCall(){
   if(!C)return;const k=C;C=null;clearInterval(k.ring);clearInterval(k.iv);k.stream&&k.stream.getTracks().forEach(t=>t.stop());$("selfv").srcObject=null;
