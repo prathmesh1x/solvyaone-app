@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import WebSocket, WebSocketDisconnect, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -497,8 +497,8 @@ async def create_or_update_group(request: Request):
         groups = [x for x in groups if x.get("id") != del_id]
         st["groups"] = groups
         await _save_state(st)
-        return {"groups": groups}
-    g = body.get("group")
+        return {"group": g, "groups": groups}
+    g = body.get("group") or (body if body.get("id") and body.get("name") else None)
     if g and isinstance(g, dict) and g.get("id"):
         if _has_abuse(g.get("name", "")) or _has_abuse(g.get("desc", "")):
             raise HTTPException(400, "⚠️ Abusive words are not allowed in group name or description.")
@@ -742,7 +742,42 @@ async def post_group_typing(request: Request):
     un = str(b.get("username") or "").strip().lstrip("@")
     if gid and un:
         _GROUP_TYPING.setdefault(gid, {})[un] = time.time()
+        await _ws_broadcast(gid, {"type": "typing", "username": un})
     return {"ok": True}
+
+
+_WS_ROOMS: Dict[str, List[WebSocket]] = {}
+
+
+async def _ws_broadcast(gid: str, payload: Dict[str, Any]):
+    conns = list(_WS_ROOMS.get(gid) or [])
+    dead = []
+    for ws in conns:
+        try:
+            await ws.send_json(payload)
+        except Exception:
+            dead.append(ws)
+    if dead and gid in _WS_ROOMS:
+        _WS_ROOMS[gid] = [w for w in _WS_ROOMS[gid] if w not in dead]
+
+
+@app.websocket("/ws/group/{gid}")
+async def ws_group(websocket: WebSocket, gid: str):
+    await websocket.accept()
+    _WS_ROOMS.setdefault(gid, []).append(websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            if data.get("type") in ("typing", "rtc", "react"):
+                await _ws_broadcast(gid, data)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        if gid in _WS_ROOMS:
+            _WS_ROOMS[gid] = [w for w in _WS_ROOMS[gid] if w is not websocket]
+
 
 @app.get("/api/groups/{gid}")
 async def get_single_group(gid: str):
@@ -780,6 +815,7 @@ async def post_group_message(request: Request):
     g["msgs"] = msgs[-200:]
     st["groups"] = groups
     await _save_state(st)
+    await _ws_broadcast(gid, {"type": "msg", "group": g})
     return {"group": g}
 
 
