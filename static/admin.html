@@ -65,14 +65,14 @@ const K='sv_admin',L='sv_live',I='sv_inbox';
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SEC=[['dash','Dashboard'],['abuse','🚨 Abuse & Chats'],['users','👥 Users (Full Control)'],['groups','💬 Chat with Group'],['subs','💳 Paid Plans & Ads'],['posts','Posts'],['reports','Reports'],['ai','AI Settings'],['ann','Announcements'],['site','Site Content'],['tut','📖 Tutorial'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
+const SEC=[['dash','Dashboard'],['abuse','🚨 Abuse & Chats'],['users','👥 Users (Full Control)'],['groups','💬 Chat with Group'],['subs','💳 Paid Plans & Ads'],['posts','Posts'],['alerts','🔔 Bug Alerts'],['reports','Reports'],['ai','AI Settings'],['ann','Announcements'],['site','Site Content'],['tut','📖 Tutorial'],['sec','Security'],['log','Activity Log'],['team','Team & QR']];
 const def={users:[{n:'Aarav Mehta',e:'aarav@mail.com',ban:0},{n:'Sneha Rao',e:'sneha@mail.com',ban:0},{n:'Rohan Das',e:'rohan@mail.com',ban:1}],
 groups:[{n:'Design Hub',m:1240,c:'#5b5bf0'},{n:'Startup Circle',m:860,c:'#ec4899'},{n:'Code Club',m:2310,c:'#0ea5a4'}],
 posts:[{a:'Sneha Rao',t:'Launching my first app today!',s:'ok'},{a:'Rohan Das',t:'Buy cheap followers here',s:'wa'}],
 reports:[{t:'Spam post in Startup Circle',s:0},{t:'Fake profile reported',s:1},{t:'Abusive comment',s:2}],
 ai:{model:'Balanced',temp:50,len:'Medium',lang:'Auto',prompt:'',mod:1,sum:1,chat:1,steps:1},
 plans:[{n:'Free',p:0,u:1200},{n:'Pro',p:9,u:340,pop:1},{n:'Team',p:29,u:58}],
-ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],
+ann:[{t:'Welcome to SolvyaOne',on:1}],draft:{brand:'SOLVYAONE',title:'Connect. Learn. Solve. Grow.',tag:'Free plan · Upgrade',body:'Morning, how are things?',footer:'Founder & Developed by Prathmesh Chindhe'},font:'Inter',warnings:[],alerts:[],ntfy_topic:'',
 sec:{twofa:1,ip:0,lock:1,temp:1,abuse:1,dev:1},money:{ads:1,payments:0},
 group_ui:{show_old_groups:false,snap_label:'⚡ Gang Chat'},
 group_features:[{id:'chat',on:true,title:'Chat',desc:'Real-time chat with @username',icon:'💬'},{id:'voice',on:true,title:'Voice Call',desc:'Group audio room (max 10)',icon:'📞'},{id:'video',on:true,title:'Video Call',desc:'Group video session (max 10)',icon:'📹'},{id:'study',on:true,title:'Study Room',desc:'Questions & notes',icon:'📚'},{id:'ai',on:true,title:'AI Assistant',desc:'Solvya AI helper',icon:'✨'},{id:'events',on:true,title:'Events',desc:'Schedules & meetups',icon:'📅'}],
@@ -167,6 +167,34 @@ groups(){
   }).join('')}`
 },
 posts(){return `<h2>Posts</h2>${S.posts.map((p,i)=>`<div class="card"><div class="row" style="border:0;padding:0"><div class="av">${esc(p.a[0])}</div><div class="f1"><b>${esc(p.a)}</b><div>${esc(p.t)}</div></div><span class="tag ${p.s==='ok'?'ok':'wa'}">${p.s==='ok'?'Approved':'Pending'}</span></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn ok s act" onclick="S.posts[${i}].s='ok';lg('Post approved');save();render()">Approve</button><button class="btn er s act" onclick="S.posts.splice(${i},1);lg('Post removed');save();render()">Remove</button></div></div>`).join('')||'<div class="card mu">No posts</div>'}`},
+alerts(){
+ const als=S.alerts||[];
+ const openCnt=als.filter(a=>!a.resolved).length;
+ return `<h2>🔔 Bug &amp; Glitch Alerts (${openCnt} open)</h2>
+ <div class="card act">
+  <b>📱 Instant Phone Notification (ntfy.sh — Free)</b>
+  <div class="mu" style="margin:4px 0 8px">Play Store se free <b>ntfy</b> app install karke apna private topic subscribe karein — koi bhi bug aate hi phone par instant notification aayegi.</div>
+  <div style="display:flex;gap:8px"><input id="ntfyInp" value="${esc(S.ntfy_topic||'')}" placeholder="Topic name (e.g. solvyaone-prathmesh)"><button class="btn s" onclick="testNtfy()">Save &amp; Test</button></div>
+ </div>
+ <div class="card">
+  <b>🛠️ Quick Self-Fix Tools</b>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+   <button class="btn g s act" onclick="S.ai.model='Balanced';save();toast('Switched AI to Balanced ✓')">Reset AI Model</button>
+   <button class="btn g s act" onclick="restoreDefaultGroups()">Restore Default Groups</button>
+   <button class="btn g s act" onclick="S.alerts=[];save();render();toast('Cleared resolved alerts')">Clear All Alerts</button>
+  </div>
+ </div>
+ ${als.length?als.map((a,i)=>`<div class="card" style="border-left:4px solid ${a.resolved?'var(--ok)':'var(--er)'}">
+  <div class="row" style="padding:0;border:0"><b style="color:${a.resolved?'var(--ok)':'var(--er)'}">${esc(a.type||'Error')}</b><span class="mu">${tm(a.ts)}</span></div>
+  <div style="margin:6px 0;font-weight:600;word-break:break-word">${esc(a.msg)}</div>
+  <div class="mu">Page: ${esc(a.page||'/')}</div>
+  <div style="background:var(--bg);padding:8px 10px;border-radius:10px;margin:8px 0;font-size:12.5px"><b>💡 Khud Kaise Fix Karein:</b> ${esc(a.fix_hint||'Check Render logs or API keys.')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   ${a.resolved?'<span class="tag ok">✓ Resolved</span>':`<button class="btn s act" onclick="S.alerts[${i}].resolved=true;save();render()">✅ Mark Resolved</button>`}
+   <button class="btn g s" onclick="copyAlertDbg(${i})">📋 Copy Debug Report</button>
+  </div>
+ </div>`).join(''):'<div class="card"><div class="mu">No bugs or glitches detected! Everything is running smoothly.</div></div>'}`;
+},
 reports(){const c=['Open','In review','Resolved'];return `<h2>Reports</h2><div class="kan">${c.map((n,k)=>`<div><h4>${n} (${S.reports.filter(r=>r.s===k).length})</h4>${S.reports.map((r,i)=>r.s!==k?'':`<div class="card">${esc(r.t)}<div style="margin-top:6px">${k<2?`<button class="btn s act" onclick="S.reports[${i}].s=${k+1};lg('Report moved');save();render()">Move →</button>`:'<span class="tag ok">Done</span>'}</div></div>`).join('')}</div>`).join('')}</div>`},
 ai(){const a=S.ai||{};return `<h2>🤖 Deep AI Settings</h2>
 <div class="card">
@@ -227,6 +255,21 @@ ${S.team.map(m=>{const left=Math.max(0,Math.ceil((m.exp-Date.now())/1000));retur
 function login(){return `<h2>Team Login</h2><div class="card"><p class="mu">Paste the member code from the QR (live camera scan needs the Supabase backend).</p><input id="lc" placeholder="Member code"><button class="btn" style="margin-top:8px" onclick="doLogin()">Login</button></div>${sess.role==='team'?'<button class="btn g" onclick="logout()">Logout</button>':''}`}
 function siteView(){return `<main style="padding-top:8px"><div class="card" style="padding:10px 12px"><div class="row" style="padding:0;border:0"><div class="f1"><b>🌐 Live Main Site Control</b><div class="mu">https://solvyaone.online/</div></div><button class="btn g s" onclick="view='site';mode='admin';render()">Edit Text</button><button class="btn g s" onclick="document.getElementById('msIf').src='/?t='+Date.now()">↻</button><a class="btn s" href="/" target="_blank" style="text-decoration:none">Open ↗</a></div></div><iframe id="msIf" src="/" title="SOLVYAONE Main Site" style="width:100%;height:74vh;border:1px solid var(--bd);border-radius:18px;background:#FAF9F7"></iframe></main>`}
 function pv(){const d=S.draft;['pt1','pt2','pt3'].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.textContent=[d.title,d.tag,d.body][i]})}
+
+async function testNtfy(){
+  const t=(document.getElementById('ntfyInp')?.value||'').trim();
+  S.ntfy_topic=t;save();
+  try{
+    const r=await fetch('/api/alerts/test',{method:'POST',headers:{'Content-Type':'application/json','X-Solvya-Admin':admTok},body:JSON.stringify({ntfy_topic:t})});
+    if(r.ok){await syncNow(true);toast(t?'Test notification sent to '+t+' ✓':'Saved ✓');}
+  }catch(e){toast('Failed to send test');}
+}
+function copyAlertDbg(i){
+  const a=(S.alerts||[])[i];if(!a)return;
+  const txt=`SOLVYAONE Bug Report\nType: ${a.type}\nPage: ${a.page}\nTime: ${new Date(a.ts).toLocaleString()}\nError: ${a.msg}\nHint: ${a.fix_hint}`;
+  try{navigator.clipboard.writeText(txt);toast('Debug report copied ✓')}catch(e){prompt('Copy:',txt)}
+}
+
 function addU(){const n=(document.getElementById('nuName')?.value||'').trim().toLowerCase().replace(/[^a-z0-9_]/g,''),e=(document.getElementById('nuMail')?.value||'').trim();if(n.length<3){toast('Min 3 chars username');return}S.users.unshift({n,e:e||'added@solvyaone.online',ban:0});lg('Added user @'+n);save();render();toast('User added ✓')}
 
 function admDark(){const r=document.documentElement;const nxt=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=nxt;try{localStorage.setItem('sv_adm_th',nxt)}catch(e){}}
@@ -365,7 +408,7 @@ window.save = function(){
     body: JSON.stringify({
       groups:S.groups, groups_seeded:true, posts:S.posts, reports:S.reports, ai:S.ai,
       plans:S.plans, ann:S.ann, draft:S.draft, live:ld(L,null),
-      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, group_features:S.group_features, group_ui:S.group_ui, warnings:S.warnings, log:S.log, team:S.team, spark:S.spark, banned_users:banned
+      sec:S.sec, money:S.money, font:S.font, tutorial:S.tutorial, group_features:S.group_features, group_ui:S.group_ui, warnings:S.warnings, alerts:S.alerts, ntfy_topic:S.ntfy_topic, log:S.log, team:S.team, spark:S.spark, banned_users:banned
     })
   }).then(r=>{
     lastSaveAt = Date.now();
@@ -385,7 +428,7 @@ window.syncNow = async function(force){
       }
       if(r.ok && (force || (!isSaving && Date.now() - lastSaveAt >= 8000))){
         const st = await r.json();
-        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","group_features","group_ui","warnings","log","team","spark"].forEach(k=>{
+        ["users","groups","posts","reports","ai","plans","ann","draft","sec","money","font","tutorial","group_features","group_ui","warnings","alerts","ntfy_topic","log","team","spark"].forEach(k=>{
           
           if(st[k] !== undefined && st[k] !== null) S[k] = st[k];
         });
