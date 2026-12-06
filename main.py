@@ -609,7 +609,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
     for h in history[-6:]:
-        if h.get("r") in ("u", "a") and h.get("t"):
+        if h.get("r") in ("u", "a") and h.get("t") and h.get("t") not in ("__THINK__", "Thinking…", "Network error — please try again."):
             msgs.append({"role": "user" if h["r"] == "u" else "assistant", "content": h["t"][:1500]})
     atts = attachments or []
     img_atts = [a for a in atts if str(a.get("type", "")).startswith("image/") and str(a.get("data", "")).startswith("data:image/")]
@@ -648,24 +648,31 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
             "llama-3.1-8b-instant",
             "openai/gpt-oss-20b",
         ]
-        # Auto-discover enabled models from Groq /v1/models (keep preferred multilingual models first, skip Arabic-only allam)
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                mr = await client.get("https://api.groq.com/openai/v1/models", headers=g_hdrs)
-                if mr.status_code == 200:
-                    live_ids = [
-                        m["id"] for m in (mr.json().get("data") or [])
-                        if m.get("id") and not any(x in m["id"].lower() for x in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed", "allam"))
-                    ]
-                    if live_ids:
-                        pref = [m for m in g_models if m in live_ids]
-                        rest = [m for m in live_ids if m not in pref]
-                        g_models = pref + rest
-        except Exception:
-            pass
-        for model in g_models[:6]:
+        # Cached Groq model discovery (10 min TTL) so /api/chat never stalls
+        global _GROQ_CACHED_MODELS, _GROQ_CACHED_AT
+        if "_GROQ_CACHED_MODELS" not in globals():
+            _GROQ_CACHED_MODELS, _GROQ_CACHED_AT = None, 0.0
+        if not _GROQ_CACHED_MODELS or (time.time() - _GROQ_CACHED_AT > 600):
             try:
-                async with httpx.AsyncClient(timeout=20.0) as client:
+                async with httpx.AsyncClient(timeout=4.0) as client:
+                    mr = await client.get("https://api.groq.com/openai/v1/models", headers=g_hdrs)
+                    if mr.status_code == 200:
+                        live_ids = [
+                            m["id"] for m in (mr.json().get("data") or [])
+                            if m.get("id") and not any(x in m["id"].lower() for x in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed", "allam"))
+                        ]
+                        if live_ids:
+                            _GROQ_CACHED_MODELS = live_ids
+                            _GROQ_CACHED_AT = time.time()
+            except Exception:
+                pass
+        if _GROQ_CACHED_MODELS:
+            pref = [m for m in g_models if m in _GROQ_CACHED_MODELS]
+            rest = [m for m in _GROQ_CACHED_MODELS if m not in pref]
+            g_models = pref + rest
+        for model in g_models[:3]:
+            try:
+                async with httpx.AsyncClient(timeout=9.0) as client:
                     r = await client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
                         headers=g_hdrs,
@@ -683,7 +690,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     if GEMINI_API_KEY:
         for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
             try:
-                async with httpx.AsyncClient(timeout=20.0) as client:
+                async with httpx.AsyncClient(timeout=10.0) as client:
                     r = await client.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}",
                         headers={"User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)"},
