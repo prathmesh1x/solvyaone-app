@@ -650,7 +650,7 @@ function endCall(){
   if(!C)return;const k=C;C=null;clearInterval(k.ring);clearInterval(k.iv);k.stream&&k.stream.getTracks().forEach(t=>t.stop());$("selfv").srcObject=null;
   sfx.end();$("call").className="call";if(k.t0)sys((k.video?"Video":"Voice")+" call ended · "+fmt((Date.now()-k.t0)/1000));
 }
-$("vc").onclick=()=>openLobby(false);$("vv").onclick=()=>openLobby(true);$("ce").onclick=endCall;
+$("vc").onclick=()=>openLobby(false);$("vv").onclick=()=>openLobby(true);$("ce").onclick=()=>window.endCall();
 ["cm","csp","cc"].forEach(id=>$(id).onclick=()=>{sfx.pick();$(id).classList.toggle("off")});
 /* ---------- Chat wallpapers (10 themes + custom) ---------- */
 const PRE=[
@@ -1298,8 +1298,37 @@ applyWall();renderStack();renderSub();
     }catch(e){}
   };
 
-  // 4. Wire Voice & Video Call to REAL WebRTC (/api/rtc/join, /api/rtc/signal, /api/rtc/poll, /api/rtc/leave)
-  let rtcPeers = {}, rtcTimer = null, rtcIceQ = {};
+  // 4. Wire Voice & Video Call to REAL WebRTC + Incoming Call Accept/Reject Banner
+  let rtcPeers = {}, rtcTimer = null, rtcIceQ = {}, rejectedRing = 0;
+
+  function showIncomingBanner(from, mode){
+    if(C || Date.now() - rejectedRing < 15000) return;
+    let bn = document.getElementById("inCallBn");
+    if(!bn){
+      bn = document.createElement("div");
+      bn.id = "inCallBn";
+      bn.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:12px;right:12px;max-width:496px;margin:0 auto;z-index:80;background:var(--panel);border:2px solid var(--accent);border-radius:20px;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px";
+      document.body.appendChild(bn);
+    }
+    bn.innerHTML = `<div style="flex:1;min-width:0"><b>${mode==="video"?"🎥":"📞"} @${from} is calling…</b><div style="font-size:12px;opacity:.7">Tap Accept to join ${mode} call</div></div>
+      <button class="ab y" id="accInC">✅ Accept</button><button class="ab" id="rejInC">✖</button>`;
+    document.getElementById("accInC").onclick = () => { bn.remove(); window.call(mode === "video", GCODE); };
+    document.getElementById("rejInC").onclick = () => { rejectedRing = Date.now(); bn.remove(); };
+  }
+
+  // Hook WebSocket & poller for incoming calls
+  setInterval(async () => {
+    if(!activeGid || C) return;
+    try{
+      const r = await fetch("/api/groups/" + encodeURIComponent(activeGid));
+      if(!r.ok) return;
+      const d = await r.json();
+      const cps = (d.call_peers || []).filter(u => u.toLowerCase() !== myUser.toLowerCase());
+      if(cps.length) showIncomingBanner(cps[0], "video");
+      else { const bn = document.getElementById("inCallBn"); if(bn) bn.remove(); }
+    }catch(e){}
+  }, 2200);
+
   const _origEndCall = window.endCall;
   window.endCall = function(){
     if(rtcTimer){ clearInterval(rtcTimer); rtcTimer = null; }
@@ -1310,11 +1339,12 @@ applyWall();renderStack();renderSub();
   };
 
   window.call = async function(video, code){
+    const bn = document.getElementById("inCallBn"); if(bn) bn.remove();
     $("cname").textContent = GNAME;
     A();
     const o = $("call"), gr = $("grid");
     o.className = "call show ring" + (video ? " video" : "");
-    $("cs").textContent = "Connecting…";
+    $("cs").textContent = "Starting camera & mic…";
     gr.classList.remove("has-focus"); gr.innerHTML = "";
     const addTile = (label, col, isMe, peerKey) => {
       const t = el("tile", (label||"U").replace(/^@/,"")[0].toUpperCase());
@@ -1333,17 +1363,29 @@ applyWall();renderStack();renderSub();
     const k = C = {video, code: code || newCode(), t0: Date.now(), ring: setInterval(sfx.ring, 1700)};
     sfx.ring();
     $("cm").className = ""; $("csp").className = ""; $("cc").className = "";
-    try{
-      const st = await navigator.mediaDevices.getUserMedia({audio: true, video: video ? true : false});
-      if(C !== k){ st.getTracks().forEach(t => t.stop()); return; }
-      k.stream = st;
-      if(video){
-        const mv = document.createElement("video"); mv.autoplay = true; mv.muted = true; mv.playsInline = true; mv.srcObject = st;
-        myTile.prepend(mv); mv.play().catch(()=>{});
+
+    // Get Camera + Mic (with audio-only fallback if camera fails)
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      try{
+        const st = await navigator.mediaDevices.getUserMedia({audio: true, video: video ? {facingMode: "user"} : false});
+        if(C !== k){ st.getTracks().forEach(t => t.stop()); return; }
+        k.stream = st;
+        if(video){
+          const mv = document.createElement("video"); mv.autoplay = true; mv.muted = true; mv.playsInline = true; mv.srcObject = st;
+          myTile.prepend(mv); mv.play().catch(()=>{});
+        }
+      }catch(e){
+        try{
+          const ast = await navigator.mediaDevices.getUserMedia({audio: true, video: false});
+          if(C !== k){ ast.getTracks().forEach(t => t.stop()); return; }
+          k.stream = ast;
+          $("cs").textContent = "Mic active (camera blocked)";
+        }catch(e2){
+          $("cs").textContent = "Allow Mic & Camera permission";
+        }
       }
-    }catch(e){
-      $("cs").textContent = "Allow Mic" + (video ? " & Camera" : "") + " permission";
     }
+
     const gid = activeGid || k.code;
     const sendSig = (to, type, payload) => fetch("/api/rtc/signal", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({group_id: gid, from: myUser, to, type, payload})}).catch(()=>{});
     const makePeer = (peer, initiator) => {
@@ -1353,6 +1395,7 @@ applyWall();renderStack();renderSub();
         iceServers: [
           {urls:"stun:stun.l.google.com:19302"},
           {urls:"stun:stun1.l.google.com:19302"},
+          {urls:"stun:stun.cloudflare.com:3478"},
           {urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject"},
           {urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"}
         ]
@@ -1360,6 +1403,13 @@ applyWall();renderStack();renderSub();
       rtcPeers[peer] = pc; rtcIceQ[peer] = [];
       if(k.stream) k.stream.getTracks().forEach(tr => pc.addTrack(tr, k.stream));
       pc.onicecandidate = ev => { if(ev.candidate) sendSig(peer, "ice", ev.candidate); };
+      pc.oniceconnectionstatechange = () => {
+        if(C !== k) return;
+        const st = pc.iceConnectionState;
+        if(st === "checking") $("cs").textContent = "🟡 Connecting with @" + peer + "…";
+        else if(st === "connected" || st === "completed") $("cs").textContent = "🟢 Connected with @" + peer;
+        else if(st === "failed") $("cs").textContent = "🔴 Network NAT blocked (try Wi-Fi)";
+      };
       pc.ontrack = ev => {
         clearInterval(k.ring); o.classList.remove("ring");
         const ms = ev.streams[0];
@@ -1384,16 +1434,18 @@ applyWall();renderStack();renderSub();
       for(const c of (rtcIceQ[peer] || [])){ try{ await pc.addIceCandidate(new RTCIceCandidate(c)); }catch(e){} }
       rtcIceQ[peer] = [];
     };
+
     try{
       const jr = await fetch("/api/rtc/join", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({group_id: gid, username: myUser, mode: video?"video":"voice"})}).then(r=>r.json());
       (jr.peers || []).forEach(p => { addTile("@" + p, "#ff7a45", false, p); makePeer(p, true); });
       if((jr.peers || []).length){ clearInterval(k.ring); o.classList.remove("ring"); }
+      else $("cs").textContent = "Ringing group… waiting for others";
     }catch(e){}
+
     rtcTimer = setInterval(async () => {
       if(C !== k) return;
       try{
         const pr = await fetch("/api/rtc/poll?group_id=" + encodeURIComponent(gid) + "&username=" + encodeURIComponent(myUser)).then(r=>r.json());
-        if((pr.peers || []).length){ clearInterval(k.ring); o.classList.remove("ring"); $("cs").textContent = (video?"Video":"Voice") + " · " + fmt((Date.now()-k.t0)/1000) + " · " + (pr.peers.length+1) + " in call"; }
         for(const sig of (pr.signals || [])){
           const from = sig.from;
           if(sig.type === "offer"){
