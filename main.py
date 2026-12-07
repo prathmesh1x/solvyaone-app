@@ -506,7 +506,7 @@ async def create_or_update_group(request: Request):
         groups = [x for x in groups if x.get("id") != del_id]
         st["groups"] = groups
         await _save_state(st)
-        return {"group": g, "groups": groups}
+        return {"deleted": del_id, "groups": groups}
     g = body.get("group") or (body if body.get("id") and body.get("name") else None)
     if g and isinstance(g, dict) and g.get("id"):
         if _has_abuse(g.get("name", "")) or _has_abuse(g.get("desc", "")):
@@ -529,7 +529,7 @@ async def create_or_update_group(request: Request):
             st["log"] = log[:40]
         st["groups"] = groups
         await _save_state(st)
-    return {"groups": groups}
+    return {"group": g, "groups": groups}
 
 
 @app.post("/api/groups/join")
@@ -601,13 +601,15 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     len_hint = {"Short": "Keep replies under 3 sentences.", "Medium": "Keep replies clear and concise.", "Detailed": "Provide thorough step-by-step explanations."}.get(rep_len, "")
     sys_msg = (
         (custom_p + " ") if custom_p else (
-            "You are Solvya AI inside SOLVYAONE — a warm, smart, natural conversational AI assistant (like Claude). "
-            "Match the user's exact language AND script: if they write in Hinglish (Hindi words in English/Roman letters like 'muje help chahiye', 'ye kyu aa raha hai'), "
-            "ALWAYS reply in natural, friendly Hinglish (Roman script) — never switch to Devanagari Hindi unless they wrote in Devanagari. "
-            "For casual greetings or short questions, reply warmly in 1-2 crisp, direct sentences without unnecessary bullet lists or robotic disclaimers. "
-            "When an image is attached, inspect the image details directly and answer specifically about what is shown. "
+            "You are Solvya AI inside SOLVYAONE — a friendly, super clear AI assistant (like Claude). "
+            "Always explain things in simple, everyday words that anyone can understand on the first read — avoid heavy jargon, long complicated paragraphs, or robotic filler. "
+            "Lead with the direct answer first, use short active sentences, and use clean numbered steps or short bullet points when giving options or instructions. "
+            "Match the user's exact language AND script: if they write in Hinglish (Hindi in Roman/English letters like 'muje help chahiye'), "
+            "ALWAYS reply in natural, easy Hinglish (Roman script) — never switch to Devanagari Hindi unless they wrote in Devanagari. "
+            "For casual greetings or short questions, reply warmly in 1-2 crisp sentences. "
+            "When an image is attached, inspect it directly and explain clearly what is shown. "
         )
-    ) + f"Never use Arabic unless asked. {len_hint} Use clean prose or • bullets only when listing multi-step items."
+    ) + f"Never use Arabic unless asked. {len_hint}"
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
     for h in history[-6:]:
@@ -1101,7 +1103,7 @@ async def admin_get_state(x_solvya_admin: Optional[str] = Header(None)):
 async def admin_save_state(request: Request, x_solvya_admin: Optional[str] = Header(None)):
     st = await _require_admin(x_solvya_admin)
     body = await request.json()
-    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings", "tutorial", "groups_seeded"):
+    for k in ("groups", "posts", "reports", "ai", "plans", "ann", "draft", "live", "sec", "log", "team", "spark", "banned_users", "money", "user_plans", "font", "warnings", "tutorial", "groups_seeded", "group_features", "group_ui", "alerts", "ntfy_topic"):
         if k in body:
             st[k] = body[k]
     await _save_state(st)
