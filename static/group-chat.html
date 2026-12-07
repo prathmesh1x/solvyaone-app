@@ -1094,7 +1094,6 @@ applyWall();renderStack();renderSub();
 
 <script>
 (function(){
-  // Connect Snap Yellow Pro Group Chat to live SOLVYAONE Backend + Admin
   let myUser = "guest";
   try{
     const em = JSON.parse(localStorage.getItem("sv_session") || "null");
@@ -1106,9 +1105,10 @@ applyWall();renderStack();renderSub();
   const qp = new URLSearchParams(location.search);
   let activeGid = qp.get("id") || "";
   let activeWs = null;
-  let lastMsgCount = 0;
+  let pollTimer = null;
+  let lastMsgKey = "";
 
-  // Hook into group creation (setup screen) -> save to /api/groups
+  // 1. Hook Group Creation ("Create group" -> save to server, "Enter chat ->" -> openRealGroup!)
   const origMkg = $("mkg").onclick;
   $("mkg").onclick = async function(){
     if(origMkg) origMkg();
@@ -1126,18 +1126,65 @@ applyWall();renderStack();renderSub();
         body: JSON.stringify({group: gObj})
       });
       const d = await r.json();
-      if(r.ok && d.group) activeGid = d.group.id;
+      if(r.ok && d.group){ activeGid = d.group.id; GCODE = d.group.code; }
     }catch(e){}
   };
 
-  // Load existing group from /api/public or /api/groups/{id}
+  const origEnter = $("enter").onclick;
+  $("enter").onclick = function(){
+    if(origEnter) origEnter();
+    if(activeGid) openRealGroup(activeGid, [{id: activeGid, name: GNAME, code: GCODE, desc: GDESC, members: [myUser]}]);
+  };
+
+  // 2. Wire QR / Link Join (Camera Scan, Upload QR, Paste Link) -> real /api/groups/join + openRealGroup!
+  const _origDoJoin = window.doJoin;
+  window.doJoin = async function(i){
+    try{
+      const r = await fetch("/api/groups/join", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({code: i.code, username: myUser, from_scanner: true})
+      });
+      const d = await r.json();
+      if(r.ok && d.group){
+        $("isheet").classList.remove("o");
+        $("sheet").classList.remove("o");
+        await openRealGroup(d.group.id, [d.group]);
+        if(i.type === "voice" || i.type === "video"){
+          setTimeout(()=>openLobby(i.type === "video"), 250);
+        }
+        toast("Joined " + d.group.name + " ✅");
+        return;
+      }else{
+        fail(d.detail || "Invalid or expired group QR/link");
+        return;
+      }
+    }catch(e){}
+    if(_origDoJoin) _origDoJoin(i);
+  };
+
+  // Also support pasting raw code or any solvyaone.online/group/<code> URL in handleCode
+  window.handleCode = function(text){
+    const raw = String(text || "").trim();
+    const m = /(?:solvyaone\.online|gangchat\.app)\/(?:group|voice|video)\/([A-Za-z0-9_-]+)(?:\?call=(voice|video))?(?:[?&]by=([^\s&]+))?/i.exec(raw);
+    if(m){
+      const code = m[1], type = (m[2] || "group").toLowerCase(), by = m[3] ? decodeURIComponent(m[3]) : "", inf = REG[code];
+      showJoin({type, code, by, name: inf ? inf.name : "Group " + code});
+      return;
+    }
+    if(/^[A-Za-z0-9_-]{4,16}$/.test(raw)){
+      showJoin({type: "group", code: raw, by: "", name: "Group " + raw});
+      return;
+    }
+    if(/^https?:\/\//i.test(raw)){ window.open(raw, "_blank"); return; }
+    fail("Invalid QR / link ❌");
+  };
+
   async function loadRealGroup(){
     try{
       const r = await fetch("/api/public");
       if(!r.ok) return;
       const d = await r.json();
       const gs = d.groups || [];
-      // Populate setup screen with existing live groups for quick join
       const sj = $("sjoin");
       if(sj && gs.length && !document.getElementById("realGrpsList")){
         const wrap = document.createElement("div");
@@ -1150,16 +1197,24 @@ applyWall();renderStack();renderSub();
           btn.onclick = () => openRealGroup(btn.dataset.gid, gs);
         });
       }
-      if(activeGid){
-        openRealGroup(activeGid, gs);
-      }
+      if(activeGid) openRealGroup(activeGid, gs);
     }catch(e){}
+  }
+
+  function syncMembersUI(g){
+    const mcols = ["#ff7a45","#ff5fa2","#35c46b","#b57cff","#2fb8ff","#ffb020"];
+    bots.length = 0;
+    (g.members || []).forEach((un, idx) => {
+      if(un && un !== myUser && un !== "solvyaone") bots.push(["@" + un, mcols[idx % mcols.length]]);
+    });
+    renderStack(); renderSub();
   }
 
   function renderServerMsgs(msgs){
     if(!Array.isArray(msgs)) return;
-    if(msgs.length === lastMsgCount) return;
-    lastMsgCount = msgs.length;
+    const key = msgs.length + "_" + (msgs.length ? (msgs[msgs.length-1].ts || msgs[msgs.length-1].t) : "");
+    if(key === lastMsgKey) return;
+    lastMsgKey = key;
     log.innerHTML = "";
     last = null;
     msgs.forEach(m => {
@@ -1169,7 +1224,7 @@ applyWall();renderStack();renderSub();
       if(m.atts && m.atts.length && m.atts[0].data){
         const im = el("pic","","img"); im.src = m.atts[0].data;
         say(isMe ? PROF.name : "@"+m.u, col, im, isMe);
-        if(m.t && m.t !== "Shared snap") say(isMe ? PROF.name : "@"+m.u, col, m.t, isMe);
+        if(m.t && m.t !== "Shared photo" && m.t !== "Shared snap") say(isMe ? PROF.name : "@"+m.u, col, m.t, isMe);
       }else{
         say(isMe ? PROF.name : "@"+m.u, col, m.t, isMe);
       }
@@ -1179,21 +1234,15 @@ applyWall();renderStack();renderSub();
   async function openRealGroup(gid, list){
     const g = (list || []).find(x => x.id === gid) || {};
     activeGid = gid;
-    GNAME = g.name || "Gang Chat";
-    GCODE = g.code || gid;
+    GNAME = g.name || GNAME || "Gang Chat";
+    GCODE = g.code || GCODE || gid;
     GDESC = g.desc || "";
     $("setup").classList.add("out");
-    setTimeout(()=>{ $("setup").hidden = true; }, 400);
+    setTimeout(()=>{ $("setup").hidden = true; }, 380);
     $("gname").textContent = GNAME;
     $("cname").textContent = GNAME;
-    const mcols = ["#ff7a45","#ff5fa2","#35c46b","#b57cff","#2fb8ff","#ffb020"];
-    bots.length = 0;
-    (g.members || []).forEach((un, idx) => {
-      if(un && un !== myUser && un !== "solvyaone") bots.push(["@" + un, mcols[idx % mcols.length]]);
-    });
-    renderStack(); renderSub();
+    syncMembersUI(g);
     inChat = true;
-    // Join on server if not member
     if(myUser !== "guest"){
       fetch("/api/groups/join", {
         method:"POST", headers:{"Content-Type":"application/json"},
@@ -1202,47 +1251,169 @@ applyWall();renderStack();renderSub();
     }
     try{
       const r = await fetch("/api/groups/" + encodeURIComponent(gid));
-      if(r.ok){ const dg = await r.json(); if(dg.group) renderServerMsgs(dg.group.msgs || []); }
+      if(r.ok){ const dg = await r.json(); if(dg.group){ syncMembersUI(dg.group); renderServerMsgs(dg.group.msgs || []); } }
     }catch(e){}
-    // Connect real WebSocket
     try{
       if(activeWs) activeWs.close();
       activeWs = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/group/"+encodeURIComponent(gid));
       activeWs.onmessage = ev => {
         try{
           const msg = JSON.parse(ev.data);
-          if(msg.type === "msg" && msg.group) renderServerMsgs(msg.group.msgs || []);
+          if(msg.type === "msg" && msg.group){ syncMembersUI(msg.group); renderServerMsgs(msg.group.msgs || []); }
         }catch(e){}
       };
     }catch(e){}
-    // Poll fallback every 1.2s
-    setInterval(async ()=>{
+    if(pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async ()=>{
       if(!activeGid) return;
       try{
         const r = await fetch("/api/groups/" + encodeURIComponent(activeGid));
-        if(r.ok){ const d = await r.json(); if(d.group) renderServerMsgs(d.group.msgs || []); }
+        if(r.ok){ const d = await r.json(); if(d.group){ syncMembersUI(d.group); renderServerMsgs(d.group.msgs || []); } }
       }catch(e){}
-    }, 1200);
+    }, 1000);
     const qc = new URLSearchParams(location.search).get("call");
     if(qc === "voice" || qc === "video"){ setTimeout(()=>openLobby(qc === "video"), 300); }
   }
 
-  // Override sendMsg to also persist to /api/groups/message (with Admin abuse filter!)
+  // 3. Override sendMsg to persist to /api/groups/message (with WebSocket broadcast + Admin abuse filter)
   const _origSendMsg = window.sendMsg;
   window.sendMsg = async function(content, kind){
     _origSendMsg(content, kind);
     if(!activeGid) return;
     let txt = typeof content === "string" ? content : (kind === "img" ? "Shared photo" : kind === "voice" ? "Voice note" : "Shared file");
+    let atts = [];
+    if(typeof content !== "string" && kind === "img" && content && content.src && content.src.startsWith("data:")) atts = [{data: content.src, name: "photo.jpg"}];
     try{
       const r = await fetch("/api/groups/message", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({group_id: activeGid, username: myUser, text: txt, attachments: []})
+        body: JSON.stringify({group_id: activeGid, username: myUser, text: txt, attachments: atts})
       });
       if(!r.ok){
         const d = await r.json();
         toast(d.detail || "Message blocked by Admin", true);
+      }else{
+        const d = await r.json();
+        if(d.group) lastMsgKey = d.group.msgs.length + "_" + (d.group.msgs.length ? (d.group.msgs[d.group.msgs.length-1].ts || d.group.msgs[d.group.msgs.length-1].t) : "");
       }
     }catch(e){}
+  };
+
+  // 4. Wire Voice & Video Call to REAL WebRTC (/api/rtc/join, /api/rtc/signal, /api/rtc/poll, /api/rtc/leave)
+  let rtcPeers = {}, rtcTimer = null, rtcIceQ = {};
+  const _origEndCall = window.endCall;
+  window.endCall = function(){
+    if(rtcTimer){ clearInterval(rtcTimer); rtcTimer = null; }
+    Object.values(rtcPeers).forEach(pc => { try{ pc.close(); }catch(e){} });
+    rtcPeers = {}; rtcIceQ = {};
+    if(activeGid) fetch("/api/rtc/leave", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({group_id: activeGid, username: myUser})}).catch(()=>{});
+    if(_origEndCall) _origEndCall();
+  };
+
+  window.call = async function(video, code){
+    $("cname").textContent = GNAME;
+    A();
+    const o = $("call"), gr = $("grid");
+    o.className = "call show ring" + (video ? " video" : "");
+    $("cs").textContent = "Connecting…";
+    gr.classList.remove("has-focus"); gr.innerHTML = "";
+    const addTile = (label, col, isMe, peerKey) => {
+      const t = el("tile", (label||"U").replace(/^@/,"")[0].toUpperCase());
+      t.style.setProperty("--c", col);
+      if(peerKey) t.id = "ctile_" + peerKey;
+      const sm = el("","","small"); sm.textContent = label + (isMe ? " (You)" : ""); t.appendChild(sm);
+      t.onclick = () => {
+        const was = t.classList.contains("focus");
+        [...gr.children].forEach(x => x.classList.remove("focus"));
+        if(!was){ t.classList.add("focus"); gr.classList.add("has-focus"); }
+        else gr.classList.remove("has-focus");
+      };
+      gr.appendChild(t); return t;
+    };
+    const myTile = addTile(PROF.name, "#2f7bff", true, "me");
+    const k = C = {video, code: code || newCode(), t0: Date.now(), ring: setInterval(sfx.ring, 1700)};
+    sfx.ring();
+    $("cm").className = ""; $("csp").className = ""; $("cc").className = "";
+    try{
+      const st = await navigator.mediaDevices.getUserMedia({audio: true, video: video ? true : false});
+      if(C !== k){ st.getTracks().forEach(t => t.stop()); return; }
+      k.stream = st;
+      if(video){
+        const mv = document.createElement("video"); mv.autoplay = true; mv.muted = true; mv.playsInline = true; mv.srcObject = st;
+        myTile.prepend(mv); mv.play().catch(()=>{});
+      }
+    }catch(e){
+      $("cs").textContent = "Allow Mic" + (video ? " & Camera" : "") + " permission";
+    }
+    const gid = activeGid || k.code;
+    const sendSig = (to, type, payload) => fetch("/api/rtc/signal", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({group_id: gid, from: myUser, to, type, payload})}).catch(()=>{});
+    const makePeer = (peer, initiator) => {
+      if(rtcPeers[peer]) return rtcPeers[peer];
+      const pc = new RTCPeerConnection({
+        iceCandidatePoolSize: 4,
+        iceServers: [
+          {urls:"stun:stun.l.google.com:19302"},
+          {urls:"stun:stun1.l.google.com:19302"},
+          {urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject"},
+          {urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"}
+        ]
+      });
+      rtcPeers[peer] = pc; rtcIceQ[peer] = [];
+      if(k.stream) k.stream.getTracks().forEach(tr => pc.addTrack(tr, k.stream));
+      pc.onicecandidate = ev => { if(ev.candidate) sendSig(peer, "ice", ev.candidate); };
+      pc.ontrack = ev => {
+        clearInterval(k.ring); o.classList.remove("ring");
+        const ms = ev.streams[0];
+        let pt = document.getElementById("ctile_" + peer) || addTile("@" + peer, "#ff5fa2", false, peer);
+        if(video){
+          let pv = pt.querySelector("video");
+          if(!pv){ pv = document.createElement("video"); pv.autoplay = true; pv.playsInline = true; pt.prepend(pv); }
+          pv.srcObject = ms; pv.play().catch(()=>{});
+        }else{
+          let au = pt.querySelector("audio");
+          if(!au){ au = document.createElement("audio"); au.autoplay = true; pt.appendChild(au); }
+          au.srcObject = ms; au.play().catch(()=>{});
+        }
+        $("cs").textContent = "🟢 Connected with @" + peer;
+      };
+      if(initiator){
+        pc.createOffer().then(of => pc.setLocalDescription(of)).then(() => sendSig(peer, "offer", pc.localDescription)).catch(()=>{});
+      }
+      return pc;
+    };
+    const flushIce = async (peer, pc) => {
+      for(const c of (rtcIceQ[peer] || [])){ try{ await pc.addIceCandidate(new RTCIceCandidate(c)); }catch(e){} }
+      rtcIceQ[peer] = [];
+    };
+    try{
+      const jr = await fetch("/api/rtc/join", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({group_id: gid, username: myUser, mode: video?"video":"voice"})}).then(r=>r.json());
+      (jr.peers || []).forEach(p => { addTile("@" + p, "#ff7a45", false, p); makePeer(p, true); });
+      if((jr.peers || []).length){ clearInterval(k.ring); o.classList.remove("ring"); }
+    }catch(e){}
+    rtcTimer = setInterval(async () => {
+      if(C !== k) return;
+      try{
+        const pr = await fetch("/api/rtc/poll?group_id=" + encodeURIComponent(gid) + "&username=" + encodeURIComponent(myUser)).then(r=>r.json());
+        if((pr.peers || []).length){ clearInterval(k.ring); o.classList.remove("ring"); $("cs").textContent = (video?"Video":"Voice") + " · " + fmt((Date.now()-k.t0)/1000) + " · " + (pr.peers.length+1) + " in call"; }
+        for(const sig of (pr.signals || [])){
+          const from = sig.from;
+          if(sig.type === "offer"){
+            const pc = makePeer(from, false);
+            if(pc.signalingState !== "stable" && myUser < from) continue;
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+            await flushIce(from, pc);
+            const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+            sendSig(from, "answer", pc.localDescription);
+          }else if(sig.type === "answer" && rtcPeers[from]){
+            await rtcPeers[from].setRemoteDescription(new RTCSessionDescription(sig.payload));
+            await flushIce(from, rtcPeers[from]);
+          }else if(sig.type === "ice"){
+            const pc = rtcPeers[from];
+            if(pc && pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(sig.payload)).catch(()=>{});
+            else (rtcIceQ[from] = rtcIceQ[from] || []).push(sig.payload);
+          }
+        }
+      }catch(e){}
+    }, 1000);
   };
 
   loadRealGroup();
