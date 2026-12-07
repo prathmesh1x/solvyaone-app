@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -599,6 +600,9 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     custom_p = (cfg.get("prompt") or "").strip()
     rep_len = cfg.get("len") or "Medium"
     len_hint = {"Short": "Keep replies under 3 sentences.", "Medium": "Keep replies clear and concise.", "Detailed": "Provide thorough step-by-step explanations."}.get(rep_len, "")
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    utc_now = datetime.now(timezone.utc)
+    now_str = ist_now.strftime("%A, %d %B %Y, %I:%M %p IST") + f" (UTC: {utc_now.strftime('%H:%M UTC')})"
     sys_msg = (
         (custom_p + " ") if custom_p else (
             "You are Solvya AI inside SOLVYAONE — a friendly, super clear AI assistant (like Claude). "
@@ -609,7 +613,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
             "For casual greetings or short questions, reply warmly in 1-2 crisp sentences. "
             "When an image is attached, inspect it directly and explain clearly what is shown. "
         )
-    ) + f"Never use Arabic unless asked. {len_hint}"
+    ) + f"Current live date and time: {now_str}. Always use this exact live time/date when asked — never guess. Never use Arabic unless asked. {len_hint}"
     temp = max(0.1, min(1.0, temp_pct / 100.0))
     msgs = [{"role": "system", "content": sys_msg}]
     for h in history[-6:]:
