@@ -397,7 +397,7 @@ button:active .ic svg{scale:1.25}
     <h3 id="cname">Gang Chat</h3><div class="st" id="cs"></div>
     <video id="selfv" autoplay muted playsinline></video>
     <div class="grid" id="grid"></div>
-    <div class="ctl"><button id="cm" aria-label="Mute">🎙️</button><button id="csp" aria-label="Speaker">🔊</button><button class="vonly" id="cc" aria-label="Camera">📷</button><button id="ci" aria-label="Invite QR">🔗</button><button class="end" id="ce" aria-label="End call">📵</button></div>
+    <div class="ctl"><button id="cm" aria-label="Mute">🎙️</button><button id="csp" aria-label="Speaker">🔊</button><button class="vonly" id="cc" aria-label="Camera">📷</button><button class="vonly" id="cflip" aria-label="Switch camera">🔄</button><button id="ci" aria-label="Invite QR">🔗</button><button class="end" id="ce" aria-label="End call">📵</button></div>
   </div>
   <div class="setup" id="setup">
     <div class="sc">
@@ -1109,31 +1109,34 @@ applyWall();renderStack();renderSub();
   let lastMsgKey = "";
 
   // 1. Hook Group Creation ("Create group" -> save to server, "Enter chat ->" -> openRealGroup!)
+  window._mkGrpPromise = null;
   const origMkg = $("mkg").onclick;
-  $("mkg").onclick = async function(){
+  $("mkg").onclick = function(){
+    bots.length = 0; log.innerHTML = ""; lastMsgKey = ""; inChat = false;
+    renderStack(); renderSub();
     if(origMkg) origMkg();
     const nm = $("gn").value.trim();
     if(nm.length < 2) return;
     const gObj = {
-      id: "g" + Date.now(), cat: 0, name: nm, desc: GDESC || "SOLVYAONE Group",
+      id: "g" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+      cat: 0, name: nm, desc: GDESC || "SOLVYAONE Group",
       priv: false, code: GCODE, owner: myUser, members: [myUser],
       reqs: [], msgs: [], events: [], qs: []
     };
     activeGid = gObj.id;
-    try{
-      const r = await fetch("/api/groups", {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({group: gObj})
-      });
-      const d = await r.json();
-      if(r.ok && d.group){ activeGid = d.group.id; GCODE = d.group.code; }
-    }catch(e){}
+    window._mkGrpPromise = fetch("/api/groups", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({group: gObj})
+    }).then(r => r.json()).then(d => {
+      if(d && d.group){ activeGid = d.group.id; GCODE = d.group.code; }
+    }).catch(()=>{});
   };
 
   const origEnter = $("enter").onclick;
-  $("enter").onclick = function(){
+  $("enter").onclick = async function(){
+    if(window._mkGrpPromise) try{ await window._mkGrpPromise; }catch(e){}
     if(origEnter) origEnter();
-    if(activeGid) openRealGroup(activeGid, [{id: activeGid, name: GNAME, code: GCODE, desc: GDESC, members: [myUser]}]);
+    if(activeGid) openRealGroup(activeGid, [{id: activeGid, name: GNAME, code: GCODE, desc: GDESC, owner: myUser, members: [myUser], msgs: []}]);
   };
 
   // 2. Wire QR / Link Join (Camera Scan, Upload QR, Paste Link) -> real /api/groups/join + openRealGroup!
@@ -1189,10 +1192,13 @@ applyWall();renderStack();renderSub();
       if(sj && gs.length && !document.getElementById("realGrpsList")){
         const wrap = document.createElement("div");
         wrap.id = "realGrpsList";
-        wrap.style.cssText = "margin-top:14px;text-align:left";
-        wrap.innerHTML = '<div class="dv" style="text-align:center;margin-bottom:8px">Or open an active group</div>' +
-          gs.map(g => `<button class="tkn" type="button" data-gid="${g.id}"><div><b>${g.name}</b><small>${(g.members||[]).length} members · ${g.priv?"Private":"Public"}</small></div></button>`).join("");
+        wrap.style.cssText = "margin-top:14px;text-align:center";
+        wrap.innerHTML = `<button class="ab" type="button" id="togRealGrps" style="width:100%;justify-content:center">📂 Open existing group (${gs.length}) ▾</button>` +
+          `<div id="realGrpsBox" hidden style="margin-top:8px;text-align:left">` +
+          gs.map(g => `<button class="tkn" type="button" data-gid="${g.id}"><div><b>${g.name}</b><small>${(g.members||[]).length} members · ${g.priv?"Private":"Public"}</small></div></button>`).join("") +
+          `</div>`;
         sj.appendChild(wrap);
+        $("togRealGrps").onclick = () => { const b = $("realGrpsBox"); b.hidden = !b.hidden; };
         wrap.querySelectorAll("[data-gid]").forEach(btn => {
           btn.onclick = () => openRealGroup(btn.dataset.gid, gs);
         });
@@ -1232,6 +1238,7 @@ applyWall();renderStack();renderSub();
   }
 
   async function openRealGroup(gid, list){
+    bots.length = 0; log.innerHTML = ""; lastMsgKey = "";
     const g = (list || []).find(x => x.id === gid) || {};
     activeGid = gid;
     GNAME = g.name || GNAME || "Gang Chat";
@@ -1360,9 +1367,56 @@ applyWall();renderStack();renderSub();
       gr.appendChild(t); return t;
     };
     const myTile = addTile(PROF.name, "#2f7bff", true, "me");
-    const k = C = {video, code: code || newCode(), t0: Date.now(), ring: setInterval(sfx.ring, 1700)};
+    const k = C = {video, facing: "user", code: code || newCode(), t0: Date.now(), ring: setInterval(sfx.ring, 1700)};
     sfx.ring();
     $("cm").className = ""; $("csp").className = ""; $("cc").className = "";
+    if($("cflip")) $("cflip").className = "vonly";
+    $("cm").onclick = () => {
+      sfx.pick(); $("cm").classList.toggle("off");
+      const muted = $("cm").classList.contains("off");
+      if(k.stream) k.stream.getAudioTracks().forEach(t => t.enabled = !muted);
+      toast(muted ? "🔇 Mic muted" : "🎙️ Mic on");
+    };
+    $("csp").onclick = () => {
+      sfx.pick(); $("csp").classList.toggle("off");
+      const spOff = $("csp").classList.contains("off");
+      gr.querySelectorAll("audio, video").forEach(m => { if(!m.closest("#ctile_me")) m.muted = spOff; });
+      toast(spOff ? "🔈 Speaker muted" : "🔊 Speaker on");
+    };
+    $("cc").onclick = () => {
+      sfx.pick(); $("cc").classList.toggle("off");
+      const camOff = $("cc").classList.contains("off");
+      if(k.stream) k.stream.getVideoTracks().forEach(t => t.enabled = !camOff);
+      toast(camOff ? "📷 Camera off" : "📹 Camera on");
+    };
+    if($("cflip")) $("cflip").onclick = async () => {
+      if(!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      sfx.pick();
+      k.facing = (k.facing === "user") ? "environment" : "user";
+      try{
+        if(k.stream){
+          k.stream.getVideoTracks().forEach(ot => { k.stream.removeTrack(ot); try{ ot.stop(); }catch(e){} });
+        }
+        const ns = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: k.facing}}});
+        const nt = ns.getVideoTracks()[0];
+        if(!nt){ toast("Camera switch unavailable", true); return; }
+        if(!k.stream) k.stream = new MediaStream();
+        k.stream.addTrack(nt);
+        const mv = myTile.querySelector("video") || document.createElement("video");
+        mv.autoplay = true; mv.muted = true; mv.playsInline = true; mv.srcObject = k.stream;
+        if(!mv.parentElement) myTile.prepend(mv);
+        mv.play().catch(()=>{});
+        Object.values(rtcPeers).forEach(pc => {
+          const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
+          if(s) s.replaceTrack(nt).catch(()=>{});
+          else pc.addTrack(nt, k.stream);
+        });
+        toast(k.facing === "environment" ? "📷 Back camera" : "🤳 Front camera");
+      }catch(e){
+        k.facing = (k.facing === "user") ? "environment" : "user";
+        toast("Camera switch failed ❌", true);
+      }
+    };
 
     // Get Camera + Mic (with audio-only fallback if camera fails)
     if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
