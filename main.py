@@ -520,6 +520,15 @@ async def create_or_update_group(request: Request):
             if _has_abuse(q.get("t", "")):
                 await _log_abuse(q.get("u", "user"), g.get("name", "Study Room"), q.get("t", ""))
                 raise HTTPException(400, "⚠️ Abusive language is strictly blocked.")
+        if g.get("owner"):
+            g["owner"] = str(g["owner"]).strip().lower().lstrip("@")
+        if isinstance(g.get("members"), list):
+            seen_m = []
+            for m in g["members"]:
+                nm = str(m).strip().lower().lstrip("@")
+                if nm and nm not in seen_m:
+                    seen_m.append(nm)
+            g["members"] = seen_m
         idx = next((i for i, x in enumerate(groups) if x.get("id") == g["id"]), None)
         if idx is not None:
             groups[idx] = g
@@ -548,7 +557,12 @@ async def join_group_by_code(request: Request):
     g = next((x for x in groups if (code and x.get("code") == code) or (gid and x.get("id") == gid)), None)
     if not g:
         raise HTTPException(404, "Invite link is invalid or expired.")
-    members = list(g.get("members") or [])
+    members = []
+    for m in (g.get("members") or []):
+        nm = str(m).strip().lower().lstrip("@")
+        if nm and nm not in members:
+            members.append(nm)
+    g["members"] = members
     if un in members:
         return {"status": "joined", "group": g}
     if g.get("priv") and body.get("from_scanner", True):
@@ -562,7 +576,8 @@ async def join_group_by_code(request: Request):
     members.append(un)
     g["members"] = members
     msgs = list(g.get("msgs") or [])
-    msgs.append({"u": "system", "t": f"@{un} joined via QR 👋", "ts": int(time.time() * 1000)})
+    if body.get("from_scanner", True):
+        msgs.append({"u": "system", "t": f"@{un} joined via QR 👋", "ts": int(time.time() * 1000)})
     g["msgs"] = msgs[-100:]
     st["groups"] = groups
     await _save_state(st)
