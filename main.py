@@ -298,21 +298,21 @@ async def _list_users(st: Dict[str, Any]) -> List[Dict[str, Any]]:
 # --- Static, SEO, Search Console & Android Assetlinks ---
 @app.get("/")
 async def serve_home():
-    return FileResponse(str(STATIC_DIR / "index.html"))
+    return FileResponse(str(STATIC_DIR / "index.html"), headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @app.get("/group-chat")
 async def serve_group_chat():
-    return FileResponse(str(STATIC_DIR / "group-chat.html"))
+    return FileResponse(str(STATIC_DIR / "group-chat.html"), headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @app.get("/group/{code}")
 async def serve_group_link(code: str):
-    return FileResponse(str(STATIC_DIR / "index.html"))
+    return FileResponse(str(STATIC_DIR / "index.html"), headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 @app.get("/admin")
 async def serve_admin():
-    return FileResponse(str(STATIC_DIR / "admin.html"))
+    return FileResponse(str(STATIC_DIR / "admin.html"), headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @app.get("/admin-manifest.json")
