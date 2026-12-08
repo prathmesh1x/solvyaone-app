@@ -1100,6 +1100,7 @@ applyWall();renderStack();renderSub();
     const db = JSON.parse(localStorage.getItem("sv_db") || "[]");
     const u = db.find(x => x.email === em);
     if(u && u.username){ myUser = String(u.username).trim().toLowerCase().replace(/^@+/, ""); PROF.name = "@" + u.username; }
+    else if(PROF && PROF.name && PROF.name !== "You"){ myUser = String(PROF.name).trim().toLowerCase().replace(/^@+/, ""); }
   }catch(e){}
 
   const qp = new URLSearchParams(location.search);
@@ -1211,7 +1212,7 @@ applyWall();renderStack();renderSub();
   function syncMembersUI(g){
     const mcols = ["#ff7a45","#ff5fa2","#35c46b","#b57cff","#2fb8ff","#ffb020"];
     bots.length = 0;
-    const seen = new Set([normU(myUser), "solvyaone"]);
+    const seen = new Set([normU(myUser), normU(PROF.name), "solvyaone"]);
     (g.members || []).forEach((un, idx) => {
       const k = normU(un);
       if(k && !seen.has(k)){ seen.add(k); bots.push(["@" + k, mcols[idx % mcols.length]]); }
