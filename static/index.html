@@ -1121,17 +1121,8 @@
       border-radius: 99px; background: var(--ac); transform: translateX(-50%);
     }
 
-    .blobs.wp-6 .wp-bg-layer { background: radial-gradient(circle at 20% 25%, #e0f2fe 0%, transparent 48%), radial-gradient(circle at 85% 55%, #e9d5ff 0%, transparent 50%), linear-gradient(160deg, #f8fcff 0%, #eef6ff 55%, #f3e8ff 100%); opacity: 1; }
-    .blobs.wp-7 .wp-bg-layer { background: radial-gradient(circle at 50% 22%, rgba(255,255,255,0.95) 0%, transparent 44%), radial-gradient(circle at 15% 80%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 85% 82%, #fbcfe8 0%, transparent 52%), linear-gradient(180deg, #ffffff 0%, #f3f6ff 52%, #ede9fe 100%); opacity: 1; }
-    .blobs.wp-8 .wp-bg-layer { background: radial-gradient(circle at 78% 22%, rgba(167,139,250,0.42) 0%, transparent 48%), radial-gradient(circle at 20% 75%, rgba(56,189,248,0.34) 0%, transparent 50%), linear-gradient(165deg, #0b1020 0%, #151933 52%, #1d1436 100%); opacity: 1; }
-    .blobs.wp-9 .wp-bg-layer { background: radial-gradient(circle at 25% 20%, rgba(45,212,191,0.36) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(129,140,248,0.42) 0%, transparent 52%), linear-gradient(165deg, #07131e 0%, #0d1b2a 55%, #17153b 100%); opacity: 1; }
-    .blobs.wp-10 .wp-bg-layer { background: radial-gradient(circle at 50% 18%, rgba(244,114,182,0.34) 0%, transparent 46%), radial-gradient(circle at 20% 78%, rgba(192,132,252,0.38) 0%, transparent 52%), linear-gradient(170deg, #0d0a1a 0%, #17112b 55%, #0e172a 100%); opacity: 1; }
-    .sym-stage-hero { position: relative; width: 120px; height: 120px; display: grid; place-items: center; cursor: pointer; margin: 0 auto; }
-    .sym-stage-hero svg { width: 108px; height: 108px; filter: drop-shadow(0 16px 26px rgba(15,23,42,0.18)); transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); }
-    .sym-stage-hero:active svg { transform: scale(0.93); }
     .def-lock-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
     .def-lock-btn { padding: 6px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 700; border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); cursor: pointer; }
-
     /* Customize 3D Wallpaper Grid inside Appearance */
     .wp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
     .wp-card {
@@ -3225,7 +3216,14 @@
         </label>
       </div>
 
-      <a class="forgot" onclick="openForgot()">Forgot password?</a>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 2px 12px;gap:8px">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer">
+          <input type="checkbox" id="saveLoginChk" checked style="accent-color:var(--ac);width:15px;height:15px" />
+          <span>Save login info</span>
+        </label>
+        <a class="forgot" style="margin:0" onclick="openForgot()">Forgot password?</a>
+      </div>
+      <button class="glass icon-tap" type="button" id="quickLoginBtn" onclick="runQuickSavedLogin(this)" style="display:none;width:100%;padding:10px 14px;border-radius:16px;font-size:13px;font-weight:600;margin-bottom:10px;border:1px solid color-mix(in srgb, var(--ac) 30%, transparent);color:var(--ac)">Direct Login</button>
       <button class="cta" type="button" id="lbtn" style="width:100%"><span class="tx">Log in</span><svg class="i"><use href="#arr" /></svg><i class="sp"></i></button>
       <div class="or">or continue with</div>
       <button class="gbtn glass icon-tap" type="button" >
@@ -3995,20 +3993,12 @@
         <span class="top-title">Appearance</span>
         <span style="width:32px"></span>
       </div>
-      <div class="sec-lbl" style="margin-top:14px">Home Wallpapers (10 Styles)</div>
+      <div class="sec-lbl" style="margin-top:14px">3D Home Wallpaper</div>
       <div class="set-card glass" style="padding:12px">
         <div class="wp-grid" id="wpCustomGrid"></div>
         <div class="def-lock-row">
-          <span style="font-size:11.5px;color:var(--mut)" id="wpDefStatus">Locked default stays saved</span>
+          <span style="font-size:11.5px;color:var(--mut)" id="wpDefStatus">Selected wallpaper stays saved</span>
           <button class="def-lock-btn icon-tap" type="button" onclick="lockDefaultWallpaper()">Set as Default</button>
-        </div>
-      </div>
-      <div class="sec-lbl" style="margin-top:14px">3D Liquid Glass Symbol (VFX + SFX)</div>
-      <div class="set-card glass" style="padding:12px">
-        <div class="wp-grid" id="symCustomGrid"></div>
-        <div class="def-lock-row">
-          <span style="font-size:11.5px;color:var(--mut)" id="symDefStatus">Reacts to your AI behavior</span>
-          <button class="def-lock-btn icon-tap" type="button" onclick="lockDefaultSymbol()">Set as Default</button>
         </div>
       </div>
       <div class="sec-lbl" style="margin-top:14px">Dark mode</div>
@@ -4568,88 +4558,32 @@
     let sq = 0;
     const scrollChat = () => { if (!sq) sq = requestAnimationFrame(() => { sq = 0; homeMain.scrollTop = homeMain.scrollHeight; }); };
 
-    const WP_NAMES = [
-      "Lilac Aura", "Ice Lavender", "Blush Prism", "Mint Pearl", "Champagne",
-      "Glacier Frost", "Pure Satin", "Midnight", "Aurora Dark", "Velvet Nebula"
-    ];
-    const WP_COLORS = [
-      "#e9d5ff,#fbcfe8", "#ddd6fe,#bae6fd", "#fbcfe8,#c4b5fd", "#ccfbf1,#e0e7ff", "#fef3c7,#fce7f3",
-      "#e0f2fe,#e9d5ff", "#ffffff,#c7d2fe", "#1e1b4b,#a78bfa", "#0d1b2a,#2dd4bf", "#17112b,#f472b6"
-    ];
-    const SYM_3D_LIST = [
-      { id: 0, name: "Pearl Face", c1: "#e0e7ff", c2: "#818cf8", c3: "#ec4899", kind: "face" },
-      { id: 1, name: "Cyber Bot", c1: "#bae6fd", c2: "#2563eb", c3: "#06b6d4", kind: "visor" },
-      { id: 2, name: "Aurora Gem", c1: "#f5d0fe", c2: "#a855f7", c3: "#38bdf8", kind: "crystal" },
-      { id: 3, name: "Liquid Fox", c1: "#fed7aa", c2: "#f97316", c3: "#fb7185", kind: "fox" },
-      { id: 4, name: "Glass Owl", c1: "#ddd6fe", c2: "#6366f1", c3: "#14b8a6", kind: "owl" },
-      { id: 5, name: "Aero Cat", c1: "#fce7f3", c2: "#ec4899", c3: "#8b5cf6", kind: "cat" },
-      { id: 6, name: "Solar Halo", c1: "#fef3c7", c2: "#f59e0b", c3: "#ef4444", kind: "sun" },
-      { id: 7, name: "Ocean Orb", c1: "#ccfbf1", c2: "#14b8a6", c3: "#0284c7", kind: "droplet" },
-      { id: 8, name: "Neural Node", c1: "#e0f2fe", c2: "#3b82f6", c3: "#a855f7", kind: "neural" },
-      { id: 9, name: "Satin Halo", c1: "#ffffff", c2: "#c084fc", c3: "#60a5fa", kind: "halo" }
-    ];
-    let wpIdx = Number(localStorage.getItem("sv_home_wp_default_v1") ?? localStorage.getItem("sv_home_wp_v1") ?? 0) % 10;
-    let symIdx = Number(localStorage.getItem("sv_home_sym_default_v1") ?? localStorage.getItem("sv_home_sym_v1") ?? 0) % 10;
-    let symMood = "idle";
-
-    function buildHero3DSymbolSvg(sym, mood = "idle") {
-      const gid = `hs_${sym.id}_${mood}`;
-      let eyes = `<ellipse cx="38" cy="46" rx="4.2" ry="5.2" fill="#0f172a"/><ellipse cx="62" cy="46" rx="4.2" ry="5.2" fill="#0f172a"/><circle cx="36.5" cy="44" r="1.5" fill="#fff"/><circle cx="60.5" cy="44" r="1.5" fill="#fff"/>`;
-      let mouth = `<path d="M43 58 Q50 63 57 58" stroke="#0f172a" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
-      if (mood === "happy") {
-        eyes = `<path d="M33 47 Q38 40 43 47" stroke="#0f172a" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M57 47 Q62 40 67 47" stroke="#0f172a" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
-        mouth = `<path d="M40 56 Q50 67 60 56" stroke="#0f172a" stroke-width="3" fill="rgba(255,255,255,0.45)" stroke-linecap="round"/>`;
-      } else if (mood === "thinking") {
-        mouth = `<path d="M45 59 Q52 57 57 60" stroke="#0f172a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-      }
-      let extras = "";
-      if (sym.kind === "fox" || sym.kind === "cat") {
-        extras = `<path d="M22 36 L18 12 L40 24 Z" fill="url(#${gid})" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/><path d="M78 36 L82 12 L60 24 Z" fill="url(#${gid})" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
-      } else if (sym.kind === "halo") {
-        extras = `<ellipse cx="50" cy="14" rx="22" ry="5.5" fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="3.2"/>`;
-      } else if (sym.kind === "visor") {
-        eyes = `<rect x="25" y="38" width="50" height="20" rx="10" fill="rgba(15,23,42,0.84)" stroke="rgba(255,255,255,0.65)" stroke-width="1.4"/><circle cx="38" cy="48" r="3.8" fill="#38bdf8"/><circle cx="62" cy="48" r="3.8" fill="#38bdf8"/>`;
-        mouth = "";
-      } else if (sym.kind === "crystal") {
-        return `<svg viewBox="0 0 100 100"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${sym.c1}"/><stop offset="50%" stop-color="${sym.c2}"/><stop offset="100%" stop-color="${sym.c3}"/></linearGradient></defs><polygon points="50,8 84,36 70,88 30,88 16,36" fill="url(#${gid})" stroke="rgba(255,255,255,0.9)" stroke-width="2"/><polygon points="50,8 84,36 50,50 16,36" fill="rgba(255,255,255,0.34)"/>${eyes}${mouth}</svg>`;
-      }
-      return `<svg viewBox="0 0 100 100"><defs><radialGradient id="${gid}" cx="32%" cy="26%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="28%" stop-color="${sym.c1}"/><stop offset="68%" stop-color="${sym.c2}"/><stop offset="100%" stop-color="${sym.c3}"/></radialGradient></defs>${extras}<circle cx="50" cy="52" r="35" fill="url(#${gid})" stroke="rgba(255,255,255,0.88)" stroke-width="2"/><ellipse cx="42" cy="34" rx="17" ry="8.5" transform="rotate(-22 42 34)" fill="rgba(255,255,255,0.62)"/>${eyes}${mouth}</svg>`;
-    }
-
+    const WP_NAMES = ["Pastel Silk", "Prism Rings", "Liquid Aurora", "Glass Helix", "Crystal Facets"];
+    let wpIdx = Number(localStorage.getItem("sv_home_wp_default_v1") ?? localStorage.getItem("sv_home_wp_v1") ?? 0) % 5;
     function renderWpCustomGrid() {
-      const g = $("#wpCustomGrid");
-      if (g) {
-        g.innerHTML = "";
-        WP_NAMES.forEach((nm, i) => {
-          const [ca, cb] = WP_COLORS[i].split(",");
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "wp-card icon-tap" + (i === wpIdx ? " on" : "");
-          b.innerHTML = `<span class="wp-mini" style="background:linear-gradient(135deg,${ca},${cb})"></span><span>${nm.split(" ")[0]}</span>`;
-          b.onclick = () => { animateIcon(b); setWallpaper(i, true); };
-          g.append(b);
-        });
-      }
-      const sg = $("#symCustomGrid");
-      if (sg) {
-        sg.innerHTML = "";
-        SYM_3D_LIST.forEach((sym, i) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "wp-card icon-tap" + (i === symIdx ? " on" : "");
-          b.innerHTML = `<span class="wp-mini" style="width:36px;height:36px;background:none;box-shadow:none">${buildHero3DSymbolSvg(sym, "happy")}</span><span>${sym.name.split(" ")[0]}</span>`;
-          b.onclick = () => { animateIcon(b); setSymbol3D(i, true); };
-          sg.append(b);
-        });
-      }
+      const g = $("#wpCustomGrid"); if (!g) return;
+      g.innerHTML = "";
+      WP_NAMES.forEach((nm, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "wp-card icon-tap" + (i === wpIdx ? " on" : "");
+        b.innerHTML = `<span class="wp-mini m${i + 1}"></span><span>${nm.split(" ")[0]}</span>`;
+        b.onclick = () => { animateIcon(b); setWallpaper(i, true); };
+        g.append(b);
+      });
     }
     function setWallpaper(idx, announce = true) {
-      wpIdx = ((idx % 10) + 10) % 10;
+      wpIdx = ((idx % 5) + 5) % 5;
       try { localStorage.setItem("sv_home_wp_v1", String(wpIdx)); } catch (e) {}
       const bg = $("#blobsBg");
       if (bg) bg.className = `blobs wp-${wpIdx + 1}`;
+      const orb = $(".swirl-orb");
+      if (orb) {
+        orb.className = `swirl-orb wp-${wpIdx + 1} icon-tap theme-pulse`;
+        setTimeout(() => orb.classList.remove("theme-pulse"), 460);
+      }
       $$("#wpCustomGrid .wp-card").forEach((c, i) => c.classList.toggle("on", i === wpIdx));
-      if (announce) { pop(); toast(`Wallpaper: ${WP_NAMES[wpIdx]}`); }
+      if (announce) { pop(); toast(`3D Wallpaper ${wpIdx + 1}/5 · ${WP_NAMES[wpIdx]}`); }
     }
     function lockDefaultWallpaper() {
       tick();
@@ -4657,29 +4591,13 @@
       if ($("#wpDefStatus")) $("#wpDefStatus").textContent = `Default locked: ${WP_NAMES[wpIdx]}`;
       chime(); toast(`Default wallpaper saved: ${WP_NAMES[wpIdx]}`);
     }
-    function setSymbol3D(idx, announce = true) {
-      symIdx = ((idx % 10) + 10) % 10;
-      try { localStorage.setItem("sv_home_sym_v1", String(symIdx)); } catch (e) {}
-      $$("#symCustomGrid .wp-card").forEach((c, i) => c.classList.toggle("on", i === symIdx));
-      const st = $("#heroSymStage");
-      if (st) st.innerHTML = buildHero3DSymbolSvg(SYM_3D_LIST[symIdx], symMood);
-      if (announce) { chime(); toast(`3D Symbol: ${SYM_3D_LIST[symIdx].name}`); }
-    }
-    function lockDefaultSymbol() {
-      tick();
-      try { localStorage.setItem("sv_home_sym_default_v1", String(symIdx)); localStorage.setItem("sv_home_sym_v1", String(symIdx)); } catch (e) {}
-      if ($("#symDefStatus")) $("#symDefStatus").textContent = `Default locked: ${SYM_3D_LIST[symIdx].name}`;
-      chime(); toast(`Default 3D symbol saved: ${SYM_3D_LIST[symIdx].name}`);
-    }
     function renderHero() {
       const bg = $("#blobsBg"); if (bg) bg.className = `blobs wp-${wpIdx + 1}`;
-      homeMain.innerHTML = `<div class="hero" id="hero"><div class="sym-stage-hero icon-tap" id="heroSymStage" onclick="orbTap(this)">${buildHero3DSymbolSvg(SYM_3D_LIST[symIdx], symMood)}</div></div>`;
+      homeMain.innerHTML = `<div class="hero" id="hero"><div class="swirl-orb wp-${wpIdx + 1} icon-tap" onclick="orbTap(this)"></div></div>`;
     }
     renderWpCustomGrid();
     function orbTap(el) {
       animateIcon(el);
-      symMood = symMood === "happy" ? "idle" : "happy";
-      el.innerHTML = buildHero3DSymbolSvg(SYM_3D_LIST[symIdx], symMood);
       const r = el.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 12);
       chime();
     }
@@ -7415,10 +7333,46 @@
         if (pw.length < 4) { shakeEl($("#lp").closest(".fld")); toast("Enter your password"); $("#lp").focus(); return; }
         authLoad(e.currentTarget, () => {
           const nm = em.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+          const saveChk = $("#saveLoginChk");
+          try {
+            if (saveChk && saveChk.checked) {
+              localStorage.setItem("sv_saved_login_v1", JSON.stringify({ email: em, password: pw, name: nm }));
+            } else {
+              localStorage.removeItem("sv_saved_login_v1");
+            }
+          } catch (err) {}
           completeAuthLogin({ name: nm || "SolvyaOne User", email: em, signedInAt: Date.now() });
         });
       };
     }
+
+
+    function syncSavedLoginUI() {
+      try {
+        const raw = localStorage.getItem("sv_saved_login_v1");
+        const saved = raw ? JSON.parse(raw) : null;
+        const btn = $("#quickLoginBtn");
+        if (saved && saved.email) {
+          if ($("#le") && !$("#le").value) $("#le").value = saved.email;
+          if ($("#lp") && !$("#lp").value && saved.password) $("#lp").value = saved.password;
+          if (btn) {
+            btn.style.display = "block";
+            btn.textContent = `Direct Login as ${saved.name || saved.email}`;
+          }
+        } else if (btn) {
+          btn.style.display = "none";
+        }
+      } catch (e) {}
+    }
+    function runQuickSavedLogin(btn) {
+      try {
+        const saved = JSON.parse(localStorage.getItem("sv_saved_login_v1") || "null");
+        if (!saved || !saved.email) { toast("No saved login found"); return; }
+        animateIcon(btn); chime();
+        completeAuthLogin({ name: saved.name || saved.email.split("@")[0], email: saved.email, signedInAt: Date.now() });
+      } catch (e) {}
+    }
+    syncSavedLoginUI();
 
     async function getPublicCfg() {
       if (window.__svPublicCfg && window.__svPublicCfg.supabaseUrl) return window.__svPublicCfg;

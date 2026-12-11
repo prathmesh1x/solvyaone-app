@@ -2258,8 +2258,8 @@
             <div class="list-row"><div><div style="font-size:13.5px;font-weight:600">Analytics Tracking</div><div style="font-size:11px;color:var(--mut)">GA4 G-REF8Q5HCKQ</div></div><div class="sw${ADMIN_STATE.appConfig.analyticsTracking?" on":""}" onclick="ADMIN_STATE.appConfig.analyticsTracking=!ADMIN_STATE.appConfig.analyticsTracking;saveAdminState();sfxToggle(ADMIN_STATE.appConfig.analyticsTracking);renderModule(11)"></div></div>
           </div>
           <div class="card-box glass anim-card" style="--stagger:80ms">
-            <div class="card-head"><span class="card-title">Payment Gateways</span><span class="pill-badge warn">Connection Pending</span></div>
-            <p style="font-size:11.5px;color:var(--mut);margin-bottom:10px;line-height:1.4">Razorpay &amp; Stripe adapters are prepared on the backend. Add server keys in <code style="color:var(--ac)">backend/.env</code> to activate live checkout.</p>
+            <div class="card-head"><span class="card-title">Payment Gateways</span><span class="pill-badge ${gw.razorpayEnabled || gw.stripeEnabled ? "ok" : "warn"}">${gw.razorpayEnabled ? "Razorpay Connected" : (gw.stripeEnabled ? "Stripe Connected" : "Connection Pending")}</span></div>
+            <p style="font-size:11.5px;color:var(--mut);margin-bottom:10px;line-height:1.4">${gw.razorpayEnabled ? `Live server keys detected (${esc(gw.razorpayKeyHint || "rzp_...")} · ${esc((gw.mode || "live").toUpperCase())} mode).` : `Razorpay &amp; Stripe adapters are prepared on the backend. Add <code style="color:var(--ac)">RAZORPAY_KEY_ID</code> &amp; <code style="color:var(--ac)">RAZORPAY_KEY_SECRET</code> in Render Environment.`}</p>
             <div class="seg-tabs">
               <button class="seg-tab${gw.selected==='razorpay'?' on':''}" type="button" onclick="ADMIN_STATE.gateways.selected='razorpay';saveAdminState();renderModule(11)">Razorpay</button>
               <button class="seg-tab${gw.selected==='stripe'?' on':''}" type="button" onclick="ADMIN_STATE.gateways.selected='stripe';saveAdminState();renderModule(11)">Stripe</button>
@@ -2344,7 +2344,16 @@
         const swEl = ev && ev.currentTarget && ev.currentTarget.classList ? ev.currentTarget : null;
         if (swEl) swEl.classList.toggle("on", !!p.active);
         saveAdminState();
-        toast(`${p.name}: ${p.active ? "Enabled" : "Disabled"} (tap Publish to apply live)`);
+        fetch("/api/admin/console", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providers: ADMIN_STATE.providers,
+            defaultModel: ADMIN_STATE.defaultModel,
+            fallbackModel: ADMIN_STATE.fallbackModel
+          })
+        }).catch(() => {});
+        toast(`${p.name}: ${p.active ? "Enabled" : "Disabled"} (Synced Live)`);
       }
     }
     function toggleFeature(k, ev) {
@@ -2811,6 +2820,13 @@
             ADMIN_STATE.analytics.totalRequests = d.metrics.requests || 0;
             ADMIN_STATE.analytics.totalApiCost = d.metrics.cost || 0;
           }
+        }
+        if (d.gateways && ADMIN_STATE.gateways) {
+          ADMIN_STATE.gateways.razorpayEnabled = !!d.gateways.razorpayConnected;
+          ADMIN_STATE.gateways.razorpayKeyHint = d.gateways.razorpayKeyHint || "";
+          if (d.gateways.razorpayMode && d.gateways.razorpayMode !== "none") ADMIN_STATE.gateways.mode = d.gateways.razorpayMode;
+          ADMIN_STATE.gateways.stripeEnabled = !!d.gateways.stripeConnected;
+          ADMIN_STATE.gateways.status = (d.gateways.razorpayConnected || d.gateways.stripeConnected) ? "connected" : "pending_credentials";
         }
         if (Array.isArray(d.users) && d.users.length) {
           d.users.forEach(su => {
