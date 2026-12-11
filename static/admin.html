@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070c" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/static/admin-manifest.json" />
   <title>SolvyaOne Admin — Complete Control Console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,7 +38,8 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      height: 100%;
+      height: 100dvh;
+      min-height: 100dvh;
       font-family: "Inter", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--ink);
@@ -1040,7 +1045,7 @@
       document.documentElement.style.setProperty("--c2", t[3]);
       document.documentElement.style.setProperty("--c3", t[4]);
       document.documentElement.style.setProperty("--ac", t[5]);
-      document.body.classList.toggle("light-theme", !!t[6]);
+      const _mtc=document.getElementById("metaThemeColor");if(_mtc)_mtc.content=document.body.classList.contains("light-theme")?"#05070c":"#eef2ff";document.body.classList.toggle("light-theme", !!t[6]);
       syncDarkIco();
       themeTracks.forEach(sel => {
         const el = $(sel);
@@ -1222,93 +1227,221 @@
     function resetSecurityKeys(ev) {
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 10);
       faceEnrolled = false; bioEnrolled = false;
-      saveFlag("sv_adm_face_enrolled", false); saveFlag("sv_adm_bio_enrolled", false);
+      saveFlag("sv_adm_face_enrolled", false); saveFlag("sv_adm_bio_enrolled", false); try{localStorage.removeItem("sv_adm_face_vec_v2");localStorage.removeItem("sv_adm_webauthn_id_v2");}catch(e){}
       syncEnrollUI(); sfx(480, 0.08, "triangle", 0.18); toast("Face ID & Biometric keys reset");
     }
 
-    let faceTimer = null, bioTimer = null, camStream = null, faceHoldFallback = false, faceMode = "register";
+    let faceTimer = null, bioTimer = null, camStream = null, faceMode = "register";
+    const ADM_FACE_VEC_KEY = "sv_adm_face_vec_v2";
+    const ADM_WEBAUTHN_KEY = "sv_adm_webauthn_id_v2";
     function stopCam() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } const v = $("#faceCam"); if (v) { v.srcObject = null; v.classList.remove("live"); } }
     async function tryStartCam() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
-      try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }); const v = $("#faceCam"); v.srcObject = camStream; v.classList.add("live"); return true; } catch (e) { return false; }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 } }, audio: false });
+        const v = $("#faceCam"); v.srcObject = camStream; await v.play().catch(()=>{}); v.classList.add("live");
+        return true;
+      } catch (e) { return false; }
+    }
+    function captureFaceVector(video) {
+      if (!video || !video.videoWidth || !video.videoHeight) return null;
+      const cv = document.createElement("canvas"); cv.width = 24; cv.height = 24;
+      const cx = cv.getContext("2d", { willReadFrequently: true });
+      const vw = video.videoWidth, vh = video.videoHeight, sz = Math.min(vw, vh) * 0.56;
+      const sx = (vw - sz) / 2, sy = (vh - sz) / 2;
+      cx.drawImage(video, sx, sy, sz, sz, 0, 0, 24, 24);
+      const d = cx.getImageData(0, 0, 24, 24).data;
+      const vec = new Float32Array(576);
+      let mean = 0;
+      for (let i = 0; i < 576; i++) {
+        const lum = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2];
+        vec[i] = lum; mean += lum;
+      }
+      mean /= 576;
+      let norm = 0;
+      for (let i = 0; i < 576; i++) { vec[i] -= mean; norm += vec[i] * vec[i]; }
+      const std = Math.sqrt(norm / 576);
+      if (std < 12) return { ok: false, reason: "Face not clearly visible / too dark" };
+      const inv = 1 / Math.sqrt(norm);
+      for (let i = 0; i < 576; i++) vec[i] *= inv;
+      return { ok: true, vec: Array.from(vec) };
+    }
+    function cosineSim(a, b) {
+      if (!a || !b || a.length !== b.length) return 0;
+      let dot = 0;
+      for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+      return dot;
     }
     function closeAuthModal(id) {
-      clearInterval(faceTimer); clearInterval(bioTimer); stopCam(); faceHoldFallback = false;
+      clearInterval(faceTimer); clearInterval(bioTimer); stopCam();
       const ov = $("#" + id); ov.classList.remove("open", "scanning", "verified"); ov.setAttribute("aria-hidden", "true");
     }
     function openFaceModal(ev) {
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 8); sfx(560, 0.08, "sine", 0.18);
       const ov = $("#faceModal"); ov.classList.remove("scanning", "verified");
       $("#faceLensIco").innerHTML = '<use href="#ico-face"/>'; $("#facePct").textContent = "";
-      faceMode = faceEnrolled ? "login" : "register"; ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
+      const hasVec = !!localStorage.getItem(ADM_FACE_VEC_KEY);
+      faceMode = (faceEnrolled && hasVec) ? "login" : "register";
+      ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
       if (faceMode === "register") {
-        $("#faceModalTitle").textContent = "Register Face ID"; $("#faceModalSub").textContent = "Scan your face once to enable Face ID login."; $("#faceActionBtn").style.display = "flex";
+        $("#faceModalTitle").textContent = "Register Owner Face ID";
+        $("#faceModalSub").textContent = "Look straight into the front camera to lock Admin to your face only.";
+        $("#faceActionBtn").style.display = "flex";
       } else {
-        $("#faceModalTitle").textContent = "Face ID Login"; $("#faceModalSub").textContent = "Verifying Prathmesh..."; $("#faceActionBtn").style.display = "none"; startFaceScan(ev);
+        $("#faceModalTitle").textContent = "Face ID Login";
+        $("#faceModalSub").textContent = "Look at the camera to verify your face...";
+        $("#faceActionBtn").style.display = "none";
+        startFaceScan(ev);
       }
     }
-    function runFaceProgress(ev) {
-      const ov = $("#faceModal"); ov.classList.add("scanning"); let p = 0; clearInterval(faceTimer);
-      faceTimer = setInterval(() => {
-        p = Math.min(100, p + 6); $("#facePct").textContent = (p < 45 ? "Detecting face... " : "Verifying Face ID... ") + p + "%";
-        if (p % 24 === 0) sfx(480 + p * 3, 0.06, "sine", 0.16);
-        if (p >= 100) {
-          clearInterval(faceTimer); stopCam(); ov.classList.remove("scanning"); ov.classList.add("verified");
-          $("#faceLensIco").innerHTML = '<use href="#ico-check"/>'; sfxUnlock();
-          if (faceMode === "register") {
-            faceEnrolled = true; saveFlag("sv_adm_face_enrolled", true);
-            if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.faceEnrolled = true; saveAdminState(false); }
-            syncEnrollUI();
-            toast("Face ID registered! Logging in...");
-            setTimeout(() => { closeAuthModal("faceModal"); unlockSuccess("Face ID"); }, 650);
-          } else {
-            setTimeout(() => { closeAuthModal("faceModal"); unlockSuccess("Face ID", ev); }, 500);
-          }
-        }
-      }, 85);
-    }
     async function startFaceScan(ev) {
-      $("#faceActionBtn").style.display = "none"; $("#facePct").textContent = "Starting camera...";
-      if (await tryStartCam()) { faceHoldFallback = false; runFaceProgress(ev); }
-      else { faceHoldFallback = true; $("#faceModalSub").textContent = "Camera unavailable here. Press & hold frame to verify."; $("#facePct").textContent = "Hold Face ID frame"; }
+      $("#faceActionBtn").style.display = "none";
+      $("#facePct").textContent = "Starting camera...";
+      if (!(await tryStartCam())) {
+        $("#faceModalSub").textContent = "Camera permission required for real Face ID.";
+        $("#facePct").textContent = "Use Owner PIN instead";
+        toast("Camera blocked — use Owner PIN");
+        return;
+      }
+      const ov = $("#faceModal"), v = $("#faceCam");
+      ov.classList.add("scanning");
+      await new Promise(r => setTimeout(r, 650));
+      if (!ov.classList.contains("open")) return;
+      if (faceMode === "register") {
+        const samples = [];
+        for (let s = 0; s < 3; s++) {
+          $("#facePct").textContent = "Capturing face sample " + (s + 1) + "/3...";
+          const res = captureFaceVector(v);
+          if (res && res.ok) samples.push(res.vec);
+          await new Promise(r => setTimeout(r, 320));
+          if (!ov.classList.contains("open")) return;
+        }
+        if (samples.length < 2) {
+          ov.classList.remove("scanning"); stopCam();
+          $("#facePct").textContent = "Face unclear — try better lighting";
+          $("#faceActionBtn").style.display = "flex";
+          toast("Face unclear — try again in good light");
+          return;
+        }
+        const avg = new Array(576).fill(0);
+        samples.forEach(sv => sv.forEach((val, idx) => avg[idx] += val / samples.length));
+        let nrm = Math.sqrt(avg.reduce((s, x) => s + x * x, 0)) || 1;
+        for (let i = 0; i < 576; i++) avg[i] /= nrm;
+        localStorage.setItem(ADM_FACE_VEC_KEY, JSON.stringify(avg));
+        faceEnrolled = true; saveFlag("sv_adm_face_enrolled", true);
+        if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.faceEnrolled = true; saveAdminState(false); }
+        syncEnrollUI();
+        stopCam(); ov.classList.remove("scanning"); ov.classList.add("verified");
+        $("#faceLensIco").innerHTML = '<use href="#ico-check"/>'; $("#facePct").textContent = "Face ID Locked to Owner ✓"; sfxUnlock();
+        setTimeout(() => { closeAuthModal("faceModal"); unlockSuccess("Face ID"); }, 650);
+      } else {
+        let ref = null;
+        try { ref = JSON.parse(localStorage.getItem(ADM_FACE_VEC_KEY) || "null"); } catch (e) {}
+        if (!ref) {
+          ov.classList.remove("scanning"); stopCam();
+          faceEnrolled = false; saveFlag("sv_adm_face_enrolled", false);
+          toast("No Face ID registered — register first");
+          closeAuthModal("faceModal");
+          return;
+        }
+        let bestSim = 0;
+        for (let a = 0; a < 7; a++) {
+          $("#facePct").textContent = "Verifying face (" + (a + 1) + "/7)...";
+          const res = captureFaceVector(v);
+          if (res && res.ok) {
+            const sim = cosineSim(ref, res.vec);
+            if (sim > bestSim) bestSim = sim;
+            if (bestSim >= 0.89) break;
+          }
+          await new Promise(r => setTimeout(r, 280));
+          if (!ov.classList.contains("open")) return;
+        }
+        stopCam(); ov.classList.remove("scanning");
+        if (bestSim >= 0.89) {
+          ov.classList.add("verified");
+          $("#faceLensIco").innerHTML = '<use href="#ico-check"/>';
+          $("#facePct").textContent = "Verified (" + Math.round(bestSim * 100) + "% match)";
+          sfxUnlock();
+          setTimeout(() => { closeAuthModal("faceModal"); unlockSuccess("Face ID", ev); }, 500);
+        } else {
+          sfx(180, 0.25, "sawtooth", 0.22);
+          $("#facePct").textContent = "❌ Face did not match (" + Math.round(bestSim * 100) + "%)";
+          toast("Access denied — face does not match registered owner");
+        }
+      }
     }
-    $("#faceLens").addEventListener("pointerdown", e => { if (faceHoldFallback && $("#faceModal").classList.contains("open")) runFaceProgress(e); });
-    $("#faceLens").addEventListener("pointerup", () => { if (faceHoldFallback) { clearInterval(faceTimer); $("#faceModal").classList.remove("scanning"); } });
 
+    function b64uToBuf(s) {
+      const b = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+      const u = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      return u;
+    }
+    function bufToB64u(buf) {
+      return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
     let bioMode = "register";
     function openBioModal(ev) {
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 8); sfx(540, 0.08, "triangle", 0.18);
       const ov = $("#bioModal"); ov.classList.remove("scanning", "verified"); $("#bioLensIco").innerHTML = '<use href="#ico-bio"/>';
-      bioMode = bioEnrolled ? "login" : "register";
-      $("#bioModalTitle").textContent = bioMode === "register" ? "Register Fingerprint" : "Biometric Login";
-      $("#bioPct").textContent = "Touch & hold sensor";
+      const hasCred = !!localStorage.getItem(ADM_WEBAUTHN_KEY);
+      bioMode = (bioEnrolled && hasCred) ? "login" : "register";
+      $("#bioModalTitle").textContent = bioMode === "register" ? "Register Device Biometric" : "Biometric Login";
+      $("#bioPct").textContent = "Use phone fingerprint / face sensor";
       ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
     }
-    function tryNativeBiometric(ev) {
-      if (window.PublicKeyCredential && navigator.credentials) {
-        toast("Verifying device biometric...");
+    async function tryNativeBiometric(ev) {
+      const ov = $("#bioModal");
+      if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
+        toast("Hardware Biometric requires HTTPS — use Owner PIN");
+        $("#bioPct").textContent = "Unavailable on non-HTTPS — use PIN";
+        return;
       }
-      finishBioStep(ev);
-    }
-    function finishBioStep(ev) {
-      const ov = $("#bioModal"); clearInterval(bioTimer); ov.classList.remove("scanning"); ov.classList.add("verified");
-      $("#bioLensIco").innerHTML = '<use href="#ico-check"/>'; sfxUnlock();
-      if (bioMode === "register") {
-        bioEnrolled = true; saveFlag("sv_adm_bio_enrolled", true);
-        if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.bioEnrolled = true; saveAdminState(false); }
-        syncEnrollUI();
-        toast("Fingerprint registered! Logging in...");
-        setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Biometric Fingerprint"); }, 650);
-      } else {
-        setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Biometric Fingerprint", ev); }, 500);
+      ov.classList.add("scanning");
+      try {
+        const chal = crypto.getRandomValues(new Uint8Array(32));
+        if (bioMode === "register") {
+          $("#bioPct").textContent = "Verify your fingerprint on phone sensor...";
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge: chal,
+              rp: { name: "SolvyaOne Admin", id: location.hostname },
+              user: { id: new TextEncoder().encode("solvyaone-owner"), name: "owner@solvyaone.online", displayName: "Prathmesh (Owner)" },
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+              timeout: 60000
+            }
+          });
+          localStorage.setItem(ADM_WEBAUTHN_KEY, bufToB64u(cred.rawId));
+          bioEnrolled = true; saveFlag("sv_adm_bio_enrolled", true);
+          if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.bioEnrolled = true; saveAdminState(false); }
+          syncEnrollUI();
+          ov.classList.remove("scanning"); ov.classList.add("verified");
+          $("#bioLensIco").innerHTML = '<use href="#ico-check"/>'; $("#bioPct").textContent = "Device Biometric Registered ✓"; sfxUnlock();
+          setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Device Biometric", ev); }, 600);
+        } else {
+          const cid = localStorage.getItem(ADM_WEBAUTHN_KEY);
+          if (!cid) { bioMode = "register"; return tryNativeBiometric(ev); }
+          $("#bioPct").textContent = "Scan your registered fingerprint...";
+          await navigator.credentials.get({
+            publicKey: {
+              challenge: chal,
+              allowCredentials: [{ id: b64uToBuf(cid), type: "public-key" }],
+              userVerification: "required",
+              timeout: 60000
+            }
+          });
+          ov.classList.remove("scanning"); ov.classList.add("verified");
+          $("#bioLensIco").innerHTML = '<use href="#ico-check"/>'; $("#bioPct").textContent = "Verified ✓"; sfxUnlock();
+          setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Device Biometric", ev); }, 500);
+        }
+      } catch (e) {
+        ov.classList.remove("scanning");
+        sfx(180, 0.22, "sawtooth", 0.2);
+        $("#bioPct").textContent = "❌ Biometric verification failed / cancelled";
+        toast("Biometric rejected — only registered device finger works");
       }
     }
-    $("#bioLens").addEventListener("pointerdown", e => {
-      const ov = $("#bioModal"); if (!ov.classList.contains("open")) return;
-      ov.classList.add("scanning"); let p = 0; clearInterval(bioTimer);
-      bioTimer = setInterval(() => { p = Math.min(100, p + 6); $("#bioPct").textContent = p + "%"; if (p >= 100) finishBioStep(e); }, 70);
-    });
-    $("#bioLens").addEventListener("pointerup", () => { clearInterval(bioTimer); $("#bioModal").classList.remove("scanning"); });
 
     let pinVal = ""; function getOwnerPin() { return (ADMIN_STATE.security && ADMIN_STATE.security.ownerPin) || "2580"; }
     function renderPinDots() { $$("#pinDots .pin-dot").forEach((d, i) => d.classList.toggle("fill", i < pinVal.length)); }

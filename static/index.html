@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <title>SolvyaOne – Liquid Glass AI Home</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef4fa" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/static/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -2919,7 +2923,7 @@
     <!-- Face ID Liquid Glass Setup & Login Overlay -->
     <div class="face-overlay" id="faceOverlay" aria-hidden="true">
       <div class="face-modal glass">
-        <div class="face-lens" id="faceLens">
+        <div class="face-lens" id="faceLens"><video id="mainFaceCam" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);border-radius:28px;opacity:0;transition:opacity .25s;z-index:1"></video>
           <svg class="face-ring-svg" viewBox="0 0 110 110" aria-hidden="true">
             <rect class="face-ring-path" id="faceRingPath" x="3" y="3" width="104" height="104" rx="30" pathLength="100" />
           </svg>
@@ -3112,7 +3116,7 @@
       <a class="forgot" onclick="openForgot()">Forgot password?</a>
       <button class="cta" type="button" id="lbtn" style="width:100%"><span class="tx">Log in</span><svg class="i"><use href="#arr" /></svg><i class="sp"></i></button>
       <div class="or">or continue with</div>
-      <button class="gbtn glass icon-tap" type="button" onclick="animateIcon(this); toast('Continuing with Google...')">
+      <button class="gbtn glass icon-tap" type="button" >
         <svg width="19" height="19" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6C12.3 13.5 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z" /><path fill="#FBBC05" d="M10.4 28.8a14.5 14.5 0 0 1 0-9.6l-7.8-6a24 24 0 0 0 0 21.6l7.8-6z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4-13.6-9.8l-7.8 6C6.5 42.6 14.6 48 24 48z" /></svg>
         <span>Continue with Google</span>
       </button>
@@ -3153,7 +3157,7 @@
       <div class="chk" id="chk"><i class="icon-tap"><svg class="i" style="width:14px;height:14px;stroke-width:2.6"><use href="#ck" /></svg></i><span>I agree to the <b>Terms</b> &amp; <b>Privacy Policy</b></span></div>
       <button class="cta" type="button" id="sbtn"><span class="tx">Create account</span><svg class="i"><use href="#arr" /></svg><i class="sp"></i></button>
       <div class="or">or continue with</div>
-      <button class="gbtn glass icon-tap" type="button" onclick="animateIcon(this); toast('Continuing with Google...')">
+      <button class="gbtn glass icon-tap" type="button" >
         <svg width="19" height="19" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6C12.3 13.5 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z" /><path fill="#FBBC05" d="M10.4 28.8a14.5 14.5 0 0 1 0-9.6l-7.8-6a24 24 0 0 0 0 21.6l7.8-6z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4-13.6-9.8l-7.8 6C6.5 42.6 14.6 48 24 48z" /></svg>
         <span>Continue with Google</span>
       </button>
@@ -4971,29 +4975,27 @@
         }
       }
 
-      // 4. Rich Editorial & Topic-Aware Response (Fast / Balanced / Deep)
-      const greet = ctxMeta.memObj.name;
-      const notice = ctxMeta.searchNotice ? `\n\n> *Web Search*: ${ctxMeta.searchNotice}` : "";
-
-      if (/pizza|burger|food|meal|dinner|lunch|eat|craving|restaurant|pasta|biryani/i.test(lower)) {
-        const im1 = (ctxMeta.images[0] && ctxMeta.images[0].url) || "";
-        const im2 = (ctxMeta.images[1] && ctxMeta.images[1].url) || "";
-        ctxMeta.foodCards = [
-          { name: "Pepperoni Artisan Pizza", rate: "4.8", meta: "25-30 min · 540 kcal", price: "$11.99", img: im1 },
-          { name: "Smoky BBQ Burger", rate: "4.7", meta: "20-25 min · 42g Protein", price: "$8.99", img: im2 }
-        ];
-        return `### Top Picks for ${greet}\nBased on your craving for **${q}**, here are two balanced recommendations:\n1. **Pepperoni Artisan Pizza**: Crisp wood-fired crust with balanced carbs and savory herbs.\n2. **Smoky BBQ Burger**: High-protein grilled patty with caramelized onions and fresh greens.${notice}`;
+      // 4. Call Real Render AI Backend (/api/chat)
+      try {
+        const curC = getChat();
+        const hist = (curC?.msgs || []).slice(-6).map(m => ({ r: m.r, t: m.t || "" }));
+        const sess = typeof getAuthSession === "function" ? getAuthSession() : null;
+        const uname = (sess && sess.email) ? sess.email.split("@")[0] : "guest";
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, history: hist, username: uname, attachments: [] }),
+          signal: ctl ? ctl.signal : undefined
+        });
+        const raw = await res.text();
+        let d = {};
+        try { d = JSON.parse(raw); } catch (px) {}
+        if (res.ok && d.reply) return d.reply;
+        return d.detail || "AI server is busy right now — please tap Retry.";
+      } catch (e) {
+        if (e && e.name === "AbortError") return "Stopped.";
+        return "Network error — please check your internet connection and tap Retry.";
       }
-
-      if (tier === "quick") {
-        return `### Quick Summary — ${q}\n1. **Core Idea**: **${q}** centers on connecting the key concept directly to practical execution.\n2. **Best Action**: Start with a clean baseline and iterate step by step.\n3. **Next Step**: Switch to **Balanced** or **Deep** above for full examples.${notice}`;
-      }
-
-      if (tier === "complex") {
-        return `### Deep Breakdown (${ctxMeta.memObj.ai.personality})\nHere is a structured analysis of **${q}**, tailored to your **${ctxMeta.memObj.ai.style}** preference:\n1. **Foundational Principle**: Understand the underlying mechanism before optimizing details.\n2. **Practical Architecture**: Break **${q}** into modular, testable parts with clear feedback loops.\n3. **Real-World Edge Cases**: Validate assumptions early and keep outputs verifiable.\n\`\`\`js\nconst topic = "${q.replace(/"/g, "")}";\nconsole.log("SolvyaOne Deep Mode:", topic);\n\`\`\`${notice}`;
-      }
-
-      return `### Understanding ${q}\nHere is a clear, structured guide for **${greet}** (${ctxMeta.memObj.ai.personality} mode):\n1. **What It Means**: **${q}** brings together core fundamentals and real-world application.\n2. **How It Works**: It operates through clear cause-and-effect stages so every step stays predictable.\n3. **Why It Matters**: Applying this helps you solve problems faster with less trial and error.${notice}`;
     }
 
     async function ask(q, o = {}) {
@@ -6446,61 +6448,154 @@
         $("#faceEnrollBtn").style.display = "none";
         ov.classList.add("open", "scanning");
         ov.setAttribute("aria-hidden", "false");
-        let p = 0;
-        clearInterval(facePctTimer);
-        facePctTimer = setInterval(() => { p = Math.min(100, p + 8); lens.style.setProperty("--p", p); $("#facePct").textContent = p + "%"; }, 95);
-        faceTimer1 = setTimeout(() => {
-          clearInterval(facePctTimer);
-          ov.classList.remove("scanning"); ov.classList.add("verified");
-          $("#faceTitle").textContent = "Verified"; $("#facePct").textContent = "100%";
-          chime();
-          faceTimer2 = setTimeout(() => {
-            ov.classList.remove("open", "verified"); ov.setAttribute("aria-hidden", "true");
-            const sess = getAuthSession() || { name: (typeof profileData === "object" && profileData.name) || "SolvyaOne User", email: "verified@solvyaone.ai", signedInAt: Date.now() };
-            completeAuthLogin(sess);
-          }, 650);
-        }, 1250);
+        verifyMainFaceId(ov, lens);
         return;
       }
       ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
     }
-    function runFaceIdEnrollment() {
-      const ov = $("#faceOverlay"), lens = $("#faceLens");
-      $("#faceEnrollBtn").style.display = "none";
-      $("#faceTitle").textContent = "Scanning Face ID";
-      $("#faceSub").textContent = "Hold steady for a moment...";
-      ov.classList.add("scanning");
-      let p = 0;
-      clearInterval(facePctTimer);
-      facePctTimer = setInterval(() => { p = Math.min(100, p + 6); lens.style.setProperty("--p", p); $("#facePct").textContent = p + "%"; }, 85);
-      faceTimer1 = setTimeout(() => {
-        clearInterval(facePctTimer);
-        faceIdEnrolled = true;
-        try { localStorage.setItem("solvyaone_faceid", "1"); } catch (e) {}
-        syncFaceStatusUI();
-        ov.classList.remove("scanning"); ov.classList.add("verified");
-        $("#faceTitle").textContent = "Face ID Enabled"; $("#facePct").textContent = "100%";
+    let mainFaceStream = null;
+    function stopMainFaceCam() {
+      if (mainFaceStream) { mainFaceStream.getTracks().forEach(t => t.stop()); mainFaceStream = null; }
+      const v = $("#mainFaceCam"); if (v) { v.srcObject = null; v.style.opacity = "0"; }
+    }
+    async function startMainFaceCam() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+      try {
+        mainFaceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 } }, audio: false });
+        const v = $("#mainFaceCam"); if (v) { v.srcObject = mainFaceStream; await v.play().catch(()=>{}); v.style.opacity = "0.95"; }
+        return v;
+      } catch (e) { return null; }
+    }
+    function capMainFaceVec(v) {
+      if (!v || !v.videoWidth || !v.videoHeight) return null;
+      const cv = document.createElement("canvas"); cv.width = 24; cv.height = 24;
+      const cx = cv.getContext("2d", { willReadFrequently: true });
+      const sz = Math.min(v.videoWidth, v.videoHeight) * 0.56;
+      cx.drawImage(v, (v.videoWidth - sz)/2, (v.videoHeight - sz)/2, sz, sz, 0, 0, 24, 24);
+      const d = cx.getImageData(0, 0, 24, 24).data, vec = new Float32Array(576);
+      let mean = 0;
+      for (let i = 0; i < 576; i++) { vec[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]; mean += vec[i]; }
+      mean /= 576;
+      let norm = 0;
+      for (let i = 0; i < 576; i++) { vec[i] -= mean; norm += vec[i]*vec[i]; }
+      if (Math.sqrt(norm / 576) < 12) return null;
+      const inv = 1 / Math.sqrt(norm);
+      for (let i = 0; i < 576; i++) vec[i] *= inv;
+      return Array.from(vec);
+    }
+    async function verifyMainFaceId(ov, lens) {
+      let ref = null;
+      try { ref = JSON.parse(localStorage.getItem("sv_main_face_vec_v2") || "null"); } catch (e) {}
+      if (!ref) {
+        faceIdEnrolled = false; try { localStorage.removeItem("solvyaone_faceid"); } catch (e) {}
+        ov.classList.remove("scanning"); $("#faceTitle").textContent = "Set up Face ID";
+        $("#faceSub").textContent = "No registered face found. Create Face ID first.";
+        $("#faceEnrollBtn").style.display = "inline-flex";
+        return;
+      }
+      $("#facePct").textContent = "Starting camera...";
+      const v = await startMainFaceCam();
+      if (!v) {
+        ov.classList.remove("scanning");
+        $("#facePct").textContent = "Camera blocked — use password login";
+        toast("Camera permission required for Face ID");
+        return;
+      }
+      await new Promise(r => setTimeout(r, 600));
+      let best = 0;
+      for (let i = 0; i < 7; i++) {
+        if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
+        const p = Math.round(((i + 1) / 7) * 100);
+        lens.style.setProperty("--p", p); $("#facePct").textContent = "Matching face... " + p + "%";
+        const vec = capMainFaceVec(v);
+        if (vec) {
+          let dot = 0; for (let k = 0; k < 576; k++) dot += ref[k] * vec[k];
+          if (dot > best) best = dot;
+          if (best >= 0.89) break;
+        }
+        await new Promise(r => setTimeout(r, 280));
+      }
+      stopMainFaceCam(); ov.classList.remove("scanning");
+      if (best >= 0.89) {
+        ov.classList.add("verified"); lens.style.setProperty("--p", 100);
+        $("#faceTitle").textContent = "Verified"; $("#facePct").textContent = Math.round(best*100) + "% match";
         chime();
         faceTimer2 = setTimeout(() => {
           ov.classList.remove("open", "verified"); ov.setAttribute("aria-hidden", "true");
-          if ($("#faceCancelBtn")) $("#faceCancelBtn").style.display = "";
-          const sess = window.__pendingFaceSignupSess || getAuthSession() || { name: (typeof profileData === "object" && profileData.name) || "SolvyaOne User", email: "verified@solvyaone.ai", signedInAt: Date.now() };
-          window.__pendingFaceSignupSess = null; window.__skipMandatoryFace = true; window.__isNewSignupFlow = false;
-          saveAuthSession(sess);
-          go("home");
-          toast("Face ID enabled · Welcome, " + (sess.name || "User"));
-        }, 700);
-      }, 1500);
+          const sess = getAuthSession() || { name: (typeof profileData === "object" && profileData.name) || "SolvyaOne User", email: "verified@solvyaone.ai", signedInAt: Date.now() };
+          window.__skipMandatoryFace = true;
+          completeAuthLogin(sess);
+        }, 550);
+      } else {
+        $("#faceTitle").textContent = "Not Recognized";
+        $("#faceSub").textContent = "Only the registered owner's face can unlock.";
+        $("#facePct").textContent = "❌ Match failed (" + Math.round(best*100) + "%)";
+        toast("Face did not match registered user");
+      }
+    }
+    async function runFaceIdEnrollment() {
+      const ov = $("#faceOverlay"), lens = $("#faceLens");
+      $("#faceEnrollBtn").style.display = "none";
+      $("#faceTitle").textContent = "Scanning Face ID";
+      $("#faceSub").textContent = "Look straight into the camera...";
+      ov.classList.add("scanning");
+      const v = await startMainFaceCam();
+      if (!v) {
+        ov.classList.remove("scanning");
+        $("#faceSub").textContent = "Camera permission needed to create Face ID.";
+        $("#facePct").textContent = "Allow camera & retry";
+        $("#faceEnrollBtn").style.display = "inline-flex";
+        return;
+      }
+      await new Promise(r => setTimeout(r, 650));
+      const samples = [];
+      for (let s = 0; s < 3; s++) {
+        if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
+        lens.style.setProperty("--p", Math.round(((s+1)/3)*100));
+        $("#facePct").textContent = "Capturing sample " + (s + 1) + "/3...";
+        const vec = capMainFaceVec(v);
+        if (vec) samples.push(vec);
+        await new Promise(r => setTimeout(r, 320));
+      }
+      stopMainFaceCam();
+      if (samples.length < 2) {
+        ov.classList.remove("scanning");
+        $("#faceTitle").textContent = "Try Again";
+        $("#faceSub").textContent = "Face unclear or too dark. Try in good light.";
+        $("#facePct").textContent = "";
+        $("#faceEnrollBtn").style.display = "inline-flex";
+        return;
+      }
+      const avg = new Array(576).fill(0);
+      samples.forEach(sv => sv.forEach((val, idx) => avg[idx] += val / samples.length));
+      const nrm = Math.sqrt(avg.reduce((s, x) => s + x * x, 0)) || 1;
+      for (let i = 0; i < 576; i++) avg[i] /= nrm;
+      faceIdEnrolled = true;
+      try { localStorage.setItem("solvyaone_faceid", "1"); localStorage.setItem("sv_main_face_vec_v2", JSON.stringify(avg)); } catch (e) {}
+      syncFaceStatusUI();
+      ov.classList.remove("scanning"); ov.classList.add("verified");
+      $("#faceTitle").textContent = "Face ID Enabled"; $("#facePct").textContent = "100% Locked";
+      chime();
+      faceTimer2 = setTimeout(() => {
+        ov.classList.remove("open", "verified"); ov.setAttribute("aria-hidden", "true");
+        if ($("#faceCancelBtn")) $("#faceCancelBtn").style.display = "";
+        const sess = window.__pendingFaceSignupSess || getAuthSession() || { name: (typeof profileData === "object" && profileData.name) || "SolvyaOne User", email: "verified@solvyaone.ai", signedInAt: Date.now() };
+        window.__pendingFaceSignupSess = null; window.__skipMandatoryFace = true; window.__isNewSignupFlow = false;
+        saveAuthSession(sess);
+        go("home");
+        toast("Face ID enabled · Welcome, " + (sess.name || "User"));
+      }, 650);
     }
     function cancelFaceId(btn) {
       if (btn) animateIcon(btn);
+      stopMainFaceCam();
       clearTimeout(faceTimer1); clearTimeout(faceTimer2); clearInterval(facePctTimer);
       const ov = $("#faceOverlay");
       ov.classList.remove("open", "scanning", "verified"); ov.setAttribute("aria-hidden", "true");
     }
     function resetFaceId() {
       tick(); faceIdEnrolled = false;
-      try { localStorage.removeItem("solvyaone_faceid"); } catch (e) {}
+      try { localStorage.removeItem("solvyaone_faceid"); localStorage.removeItem("sv_main_face_vec_v2"); } catch (e) {}
       syncFaceStatusUI(); toast("Face ID reset");
     }
 
@@ -6530,7 +6625,18 @@
     $$(".gbtn").forEach(btn => {
       btn.onclick = () => {
         animateIcon(btn);
-        completeAuthLogin({ name: (typeof profileData === "object" && profileData.name) || "SolvyaOne Member", email: "member@gmail.com", signedInAt: Date.now() });
+        let savedEm = "", savedNm = "";
+        try {
+          const prev = getAuthSession();
+          if (prev && prev.email && prev.email !== "member@gmail.com") { savedEm = prev.email; savedNm = prev.name || ""; }
+        } catch (e) {}
+        const em = (prompt("Enter your Google Email:", savedEm || "") || "").trim();
+        if (!em || !/^\S+@\S+\.\S+$/.test(em)) { toast("Enter a valid Google email"); return; }
+        const defName = savedNm || em.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+        const nm = (prompt("Your Name:", defName) || defName).trim();
+        window.__skipMandatoryFace = true;
+        window.__isNewSignupFlow = false;
+        completeAuthLogin({ name: nm || "SolvyaOne User", email: em, provider: "google", signedInAt: Date.now() });
       };
     });
 

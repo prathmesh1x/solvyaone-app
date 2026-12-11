@@ -5,8 +5,8 @@
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FAF9F7",
-  "theme_color": "#D97757",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
   "icons": [
     {
       "src": "/static/solvya-icon-192.png",
