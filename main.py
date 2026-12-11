@@ -431,6 +431,130 @@ async def auth_google(request: Request):
     return {"email": email, "user": None}
 
 
+_OTP_STORE: Dict[str, Dict[str, Any]] = {}
+
+
+def _send_email_sync(to_email: str, subject: str, html_body: str, text_body: str) -> bool:
+    import smtplib
+    from email.message import EmailMessage
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587") or 587)
+    if not (smtp_user and smtp_pass):
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"SOLVYAONE <{smtp_user}>"
+    msg["To"] = to_email
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=12) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_pass)
+        server.send_message(msg)
+    return True
+
+
+@app.post("/api/auth/send-otp")
+async def auth_send_otp(request: Request):
+    body = await request.json()
+    email = (body.get("email") or "").strip().lower()
+    mode = (body.get("mode") or "signup").strip().lower()
+    if not email or "@" not in email or _is_temp_email(email):
+        raise HTTPException(400, "Enter a valid non-temporary email.")
+
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+
+    if resend_key or (smtp_user and smtp_pass):
+        code = f"{secrets.randbelow(900000) + 100000}"
+        _OTP_STORE[email] = {"code": code, "exp": time.time() + 300, "mode": mode}
+        subj = f"Your SOLVYAONE verification code: {code}"
+        text_body = f"Your SOLVYAONE verification code is {code}. It expires in 5 minutes."
+        html_body = (
+            f"<div style='font-family:sans-serif;padding:20px;background:#f8fafc;border-radius:12px'>"
+            f"<h2 style='margin:0 0 8px;color:#0f172a'>SOLVYAONE Verification</h2>"
+            f"<p style='color:#475569;font-size:14px'>Use this 6-digit code to verify your email:</p>"
+            f"<div style='font-size:28px;font-weight:800;letter-spacing:6px;color:#2563eb;padding:12px 0'>{code}</div>"
+            f"<p style='color:#64748b;font-size:12px'>Expires in 5 minutes. If you didn't request this, ignore this email.</p>"
+            f"</div>"
+        )
+        if resend_key:
+            from_addr = os.getenv("RESEND_FROM_EMAIL", "SOLVYAONE <onboarding@resend.dev>").strip()
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                r = await client.post(
+                    "https://api.resend.com/emails",
+                    headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                    json={"from": from_addr, "to": [email], "subject": subj, "html": html_body, "text": text_body},
+                )
+                if r.status_code not in (200, 201):
+                    raise HTTPException(502, "Failed to send verification email via Resend.")
+        else:
+            import asyncio
+            ok = await asyncio.to_thread(_send_email_sync, email, subj, html_body, text_body)
+            if not ok:
+                raise HTTPException(502, "Failed to send verification email via SMTP.")
+        return {"ok": True, "provider": "direct", "message": "OTP sent to your email."}
+
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise HTTPException(503, "Email OTP service not configured.")
+
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        r = await client.post(
+            f"{SUPABASE_URL}/auth/v1/otp",
+            headers={"apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json"},
+            json={"email": email, "create_user": True},
+        )
+        if r.status_code not in (200, 201):
+            try:
+                err = r.json()
+                msg = err.get("msg") or err.get("error_description") or err.get("message") or "Could not send OTP email."
+            except Exception:
+                msg = "Could not send OTP email."
+            raise HTTPException(r.status_code if 400 <= r.status_code < 500 else 502, msg)
+    return {"ok": True, "provider": "supabase", "message": "OTP sent to your email."}
+
+
+@app.post("/api/auth/verify-otp")
+async def auth_verify_otp(request: Request):
+    body = await request.json()
+    email = (body.get("email") or "").strip().lower()
+    token = (body.get("token") or "").strip()
+    if not email or not token or len(token) != 6 or not token.isdigit():
+        raise HTTPException(400, "Enter the 6-digit verification code.")
+
+    entry = _OTP_STORE.get(email)
+    if entry:
+        if time.time() > entry.get("exp", 0):
+            _OTP_STORE.pop(email, None)
+            raise HTTPException(400, "OTP expired. Tap Resend for a new code.")
+        if token != entry.get("code"):
+            raise HTTPException(401, "Invalid verification code.")
+        _OTP_STORE.pop(email, None)
+        return {"ok": True, "email": email}
+
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise HTTPException(503, "Email OTP verification service not configured.")
+
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        r = await client.post(
+            f"{SUPABASE_URL}/auth/v1/verify",
+            headers={"apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json"},
+            json={"email": email, "token": token, "type": "email"},
+        )
+        if r.status_code != 200:
+            try:
+                err = r.json()
+                msg = err.get("msg") or err.get("error_description") or err.get("message") or "Invalid or expired OTP."
+            except Exception:
+                msg = "Invalid or expired OTP."
+            raise HTTPException(401, msg)
+        data = r.json()
+    return {"ok": True, "email": email, "access_token": data.get("access_token", "")}
+
+
 @app.post("/api/auth/session")
 async def auth_session_lookup(request: Request):
     body = await request.json()
