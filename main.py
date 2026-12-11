@@ -513,6 +513,8 @@ async def auth_send_otp(request: Request):
                 msg = err.get("msg") or err.get("error_description") or err.get("message") or "Could not send OTP email."
             except Exception:
                 msg = "Could not send OTP email."
+            if r.status_code == 429 or "rate limit" in msg.lower():
+                msg = "Email rate limit reached (Supabase allows 2/hr without SMTP). Add SMTP_USER & SMTP_PASS in Render."
             raise HTTPException(r.status_code if 400 <= r.status_code < 500 else 502, msg)
     return {"ok": True, "provider": "supabase", "message": "OTP sent to your email."}
 
@@ -539,12 +541,16 @@ async def auth_verify_otp(request: Request):
         raise HTTPException(503, "Email OTP verification service not configured.")
 
     async with httpx.AsyncClient(timeout=12.0) as client:
-        r = await client.post(
-            f"{SUPABASE_URL}/auth/v1/verify",
-            headers={"apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json"},
-            json={"email": email, "token": token, "type": "email"},
-        )
-        if r.status_code != 200:
+        r = None
+        for vtype in ("email", "signup", "magiclink"):
+            r = await client.post(
+                f"{SUPABASE_URL}/auth/v1/verify",
+                headers={"apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json"},
+                json={"email": email, "token": token, "type": vtype},
+            )
+            if r.status_code == 200:
+                break
+        if r is None or r.status_code != 200:
             try:
                 err = r.json()
                 msg = err.get("msg") or err.get("error_description") or err.get("message") or "Invalid or expired OTP."
@@ -876,6 +882,79 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
     if errs:
         return "AI error: " + " | ".join(errs[:2])
     return "Solvya AI server is ready — please add GROQ_API_KEY or GEMINI_API_KEY in Render Environment Variables."
+
+
+@app.post("/api/images")
+async def api_images(request: Request):
+    body = await request.json()
+    raw_q = (body.get("query") or "").strip()
+    if not raw_q:
+        return {"images": []}
+    clean = _re.sub(
+        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english)\b",
+        " ",
+        raw_q,
+        flags=_re.I,
+    )
+    q = " ".join(clean.split()) or raw_q
+    imgs: List[Dict[str, str]] = []
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    # Primary: DuckDuckGo Image Search
+    try:
+        async with httpx.AsyncClient(timeout=3.0, follow_redirects=True) as client:
+            r0 = await client.get("https://duckduckgo.com/", params={"q": q, "iax": "images", "ia": "images"}, headers=hdrs)
+            m = _re.search(r'vqd=["\']?([^"\'&]+)', r0.text)
+            if m:
+                vqd = m.group(1)
+                r1 = await client.get(
+                    "https://duckduckgo.com/i.js",
+                    params={"l": "us-en", "o": "json", "q": q, "vqd": vqd, "f": ",,,", "p": "1"},
+                    headers={**hdrs, "Referer": "https://duckduckgo.com/"},
+                )
+                if r1.status_code == 200:
+                    for item in (r1.json().get("results") or []):
+                        u = item.get("image") or item.get("thumbnail") or ""
+                        if u.startswith("https://"):
+                            imgs.append({
+                                "url": u,
+                                "fallback": item.get("thumbnail") or u,
+                                "title": (item.get("title") or q)[:60],
+                                "source": (item.get("source") or "web").replace("www.", ""),
+                            })
+                        if len(imgs) >= 4:
+                            break
+    except Exception:
+        pass
+
+    # Fallback: Wikipedia / Wikimedia Commons API
+    if not imgs:
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                sr = await client.get(
+                    "https://en.wikipedia.org/w/api.php",
+                    params={"action": "opensearch", "search": q, "limit": 3, "namespace": 0, "format": "json"},
+                    headers=hdrs,
+                )
+                titles = (sr.json()[1] if sr.status_code == 200 and len(sr.json()) > 1 else [])
+                for title in titles[:3]:
+                    pr = await client.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}", headers=hdrs)
+                    if pr.status_code == 200:
+                        pd = pr.json()
+                        thumb = (pd.get("thumbnail") or {}).get("source") or (pd.get("originalimage") or {}).get("source")
+                        if thumb:
+                            imgs.append({
+                                "url": thumb,
+                                "fallback": thumb,
+                                "title": (pd.get("title") or title)[:60],
+                                "source": "wikipedia.org",
+                            })
+        except Exception:
+            pass
+
+    return {"images": imgs[:4]}
 
 
 @app.post("/api/chat")
