@@ -5416,6 +5416,7 @@
       $("#darkSw2").classList.toggle("on", dark);
       $("#darkSub").textContent = dark ? "Tap for daylight" : "Easy on the eyes at night";
       const ico = $("#topDarkIco use"); if (ico) ico.setAttribute("href", dark ? "#sun" : "#moon");
+      const mtc = $("#metaThemeColor"); if (mtc) mtc.setAttribute("content", dark ? "#0b0f19" : "#eef4ff");
       if (dark) ["bg", "ink", "btn"].forEach(k => document.documentElement.style.removeProperty("--" + k));
       else setT(themeIdx, false);
       toast(dark ? "Dark mode on" : "Light mode on");
