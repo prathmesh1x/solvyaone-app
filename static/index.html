@@ -4352,32 +4352,100 @@
         </div>`;
       ov.style.display = "flex";
     }
-    function confirmPlanUpgrade(planId, planName, price) {
-      const st = getUsageState();
-      st.plan = planId === "free" ? "free" : "pro";
-      st.planName = planName;
-      st.usedDaily = 0;
-      saveUsageState(st);
-      const ov = document.getElementById("proUpgradeModal");
-      if (ov) ov.style.display = "none";
-      syncUsageUI();
-      chime();
-      try {
-        const sess = JSON.parse(localStorage.getItem("sv_auth_session_v1") || "null") || {};
-        const users = JSON.parse(localStorage.getItem("sv_main_users_v1") || "[]");
-        const email = sess.email || "user@solvyaone.online";
-        const idx = users.findIndex(u => u.email === email);
-        if (idx >= 0) { users[idx].plan = st.plan === "pro" ? planName : "Free"; users[idx].lastLogin = "Plan: " + planName; }
-        else { users.unshift({ name: sess.name || "SolvyaOne User", email, plan: st.plan === "pro" ? planName : "Free", requests: st.usedDaily, lastLogin: "Plan: " + planName }); }
-        localStorage.setItem("sv_main_users_v1", JSON.stringify(users));
-      } catch (e) {}
-      toast(planName + " Plan Activated!");
+    function loadRazorpaySdk() {
+      return new Promise((resolve, reject) => {
+        if (typeof window.Razorpay !== "undefined") return resolve(true);
+        const sc = document.createElement("script");
+        sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+        sc.onload = () => resolve(true);
+        sc.onerror = () => reject(new Error("Could not load Razorpay Checkout"));
+        document.head.appendChild(sc);
+      });
     }
-
-    /* ============ IMAGES GENERATOR & LIBRARY PAGES ============ */
-    let curImgStyle = "Liquid 3D";
-    const LIB_STORAGE_KEY = "sv_img_library_v1";
-    function loadLibItems() {
+    async function confirmPlanUpgrade(planId, planName, price) {
+      const amt = Number(price || 0);
+      if (amt <= 0) {
+        const st = getUsageState();
+        st.plan = planId === "free" ? "free" : "pro";
+        st.planName = planName;
+        st.usedDaily = 0;
+        saveUsageState(st);
+        const ov = document.getElementById("proUpgradeModal");
+        if (ov) ov.style.display = "none";
+        if (typeof updateProPlanUI === "function") updateProPlanUI();
+        if (typeof renderUsageBadge === "function") renderUsageBadge();
+        toast(`Switched to ${planName}`);
+        return;
+      }
+      const sess = typeof getAuthSession === "function" ? getAuthSession() : null;
+      const em = (sess && sess.email) || "";
+      const un = (sess && sess.name) || (em ? em.split("@")[0] : "User");
+      toast("Opening Razorpay Checkout...");
+      try {
+        await loadRazorpaySdk();
+        const ordRes = await fetch("/api/billing/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId, planName, amount: amt, email: em, username: un })
+        });
+        const ord = await ordRes.json().catch(() => ({}));
+        if (!ordRes.ok || !ord.orderId || !ord.keyId) {
+          toast(ord.detail || "Razorpay checkout unavailable — check server keys");
+          return;
+        }
+        const ov = document.getElementById("proUpgradeModal");
+        if (ov) ov.style.display = "none";
+        const rzp = new window.Razorpay({
+          key: ord.keyId,
+          amount: ord.amount,
+          currency: ord.currency || "INR",
+          name: "SolvyaOne AI",
+          description: `${planName} Plan (₹${amt})`,
+          order_id: ord.orderId,
+          prefill: { name: un, email: em },
+          theme: { color: "#2563eb" },
+          handler: async function (resp) {
+            try {
+              const vRes = await fetch("/api/billing/verify-payment", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  razorpay_order_id: resp.razorpay_order_id,
+                  razorpay_payment_id: resp.razorpay_payment_id,
+                  razorpay_signature: resp.razorpay_signature,
+                  planId, planName, email: em, username: un
+                })
+              });
+              const vd = await vRes.json().catch(() => ({}));
+              if (!vRes.ok || !vd.verified) {
+                toast(vd.detail || "Payment verification failed");
+                return;
+              }
+              const st = getUsageState();
+              st.plan = "pro";
+              st.planName = planName;
+              st.usedDaily = 0;
+              saveUsageState(st);
+              if (typeof updateProPlanUI === "function") updateProPlanUI();
+              if (typeof renderUsageBadge === "function") renderUsageBadge();
+              chime();
+              toast(`Payment verified! ${planName} is now active.`);
+            } catch (ve) {
+              toast("Could not verify payment");
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              toast("Payment cancelled — plan not activated");
+            }
+          }
+        });
+        rzp.open();
+      } catch (err) {
+        toast(err.message || "Could not open Razorpay payment");
+      }
+    }
+function loadLibItems() {
       try {
         const arr = JSON.parse(localStorage.getItem(LIB_STORAGE_KEY) || "[]");
         return Array.isArray(arr) ? arr.filter(x => x && x.url) : [];
