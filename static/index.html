@@ -1743,18 +1743,18 @@
     }
     .row {
       display: flex;
-      gap: 12px;
+      gap: 8px;
       justify-content: center;
       position: relative;
-      height: 64px;
+      height: 56px;
     }
     .ob {
-      width: 58px;
-      height: 64px;
-      border-radius: 18px;
+      width: min(44px, 13vw);
+      height: 56px;
+      border-radius: 14px;
       display: grid;
       place-items: center;
-      font-size: 24px;
+      font-size: 21px;
       font-weight: 600;
       background: rgba(255, 255, 255, 0.56);
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.88);
@@ -3176,25 +3176,20 @@
         <div class="glow"></div>
         <div class="t1">
           <h2>Verify your email</h2>
-          <p class="sub">Enter the 4-digit code we sent to <b id="mask">a***@solvyaone.ai</b></p>
+          <p class="sub">Enter the 6-digit code we sent to <b id="mask">a***@solvyaone.ai</b></p>
         </div>
         <div class="vt">
           <h2>Email verified</h2>
           <p class="sub">You're signed in on this device.</p>
         </div>
         <div class="row" id="row">
-          <div class="ob"></div><div class="ob"></div><div class="ob"></div><div class="ob"></div>
+          <div class="ob"></div><div class="ob"></div><div class="ob"></div><div class="ob"></div><div class="ob"></div><div class="ob"></div>
           <div class="okbox glass"><svg class="i"><use href="#ck" /></svg></div>
         </div>
-        <input class="hid" id="oi" inputmode="numeric" autocomplete="one-time-code" maxlength="4" />
-        <div class="sms glass">
-          <span class="lg icon-tap" onclick="animateIcon(this)">S</span>
-          <div><small>MESSAGE · SOLVYAONE</small><br /><span id="smsc">0000</span> is your verification code.</div>
-          <button type="button" id="fill">Fill</button>
-        </div>
+        <input class="hid" id="oi" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
       </div>
 
-      <div class="hint" id="hint">Type it, paste it, or tap Fill. Didn't get it? <a id="rs">Resend</a></div>
+      <div class="hint" id="hint">Check your email inbox (or spam) for the 6-digit code. Didn't get it? <a id="rs">Resend</a></div>
       <button class="cta cont" type="button" id="cont" style="margin-top:auto">Continue<svg class="i"><use href="#arr" /></svg></button>
     </section>
 
@@ -6466,30 +6461,86 @@
         return v;
       } catch (e) { return null; }
     }
-    function capMainFaceVec(v) {
+    let _mainFaceDet = null;
+    try { if ("FaceDetector" in window) _mainFaceDet = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch (e) {}
+    async function capMainFaceVec(v) {
       if (!v || !v.videoWidth || !v.videoHeight) return null;
-      const cv = document.createElement("canvas"); cv.width = 24; cv.height = 24;
+      const vw = v.videoWidth, vh = v.videoHeight;
+      let sx = 0, sy = 0, sw = 0, sh = 0;
+      if (_mainFaceDet) {
+        try {
+          const faces = await _mainFaceDet.detect(v);
+          if (faces && faces.length && faces[0].boundingBox) {
+            const b = faces[0].boundingBox;
+            const pad = Math.max(b.width, b.height) * 0.14;
+            sx = Math.max(0, b.x - pad);
+            sy = Math.max(0, b.y - pad);
+            sw = Math.min(vw - sx, b.width + pad * 2);
+            sh = Math.min(vh - sy, b.height + pad * 2);
+          }
+        } catch (e) {}
+      }
+      if (!sw || !sh) {
+        const sz = Math.min(vw, vh) * 0.56;
+        sx = (vw - sz) / 2; sy = (vh - sz) / 2; sw = sz; sh = sz;
+      }
+      const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
       const cx = cv.getContext("2d", { willReadFrequently: true });
-      const sz = Math.min(v.videoWidth, v.videoHeight) * 0.56;
-      cx.drawImage(v, (v.videoWidth - sz)/2, (v.videoHeight - sz)/2, sz, sz, 0, 0, 24, 24);
-      const d = cx.getImageData(0, 0, 24, 24).data, vec = new Float32Array(576);
+      cx.drawImage(v, sx, sy, sw, sh, 0, 0, 32, 32);
+      const d = cx.getImageData(0, 0, 32, 32).data;
+      const lum = new Float32Array(1024);
       let mean = 0;
-      for (let i = 0; i < 576; i++) { vec[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]; mean += vec[i]; }
-      mean /= 576;
-      let norm = 0;
-      for (let i = 0; i < 576; i++) { vec[i] -= mean; norm += vec[i]*vec[i]; }
-      if (Math.sqrt(norm / 576) < 12) return null;
-      const inv = 1 / Math.sqrt(norm);
-      for (let i = 0; i < 576; i++) vec[i] *= inv;
-      return Array.from(vec);
+      for (let i = 0; i < 1024; i++) {
+        const lumVal = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
+        lum[i] = lumVal; mean += lumVal;
+      }
+      mean /= 1024;
+      let varSum = 0;
+      for (let i = 0; i < 1024; i++) { const diff = lum[i] - mean; varSum += diff * diff; }
+      const std = Math.sqrt(varSum / 1024);
+      if (std < 10) return null;
+      const grid = new Float32Array(64);
+      for (let gy = 0; gy < 8; gy++) {
+        for (let gx = 0; gx < 8; gx++) {
+          let sum = 0;
+          for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) sum += lum[(gy*4+dy)*32 + (gx*4+dx)];
+          grid[gy*8 + gx] = (sum / 16) - mean;
+        }
+      }
+      let gNorm = 0;
+      for (let i = 0; i < 64; i++) gNorm += grid[i] * grid[i];
+      gNorm = Math.sqrt(gNorm) || 1;
+      for (let i = 0; i < 64; i++) grid[i] /= gNorm;
+      const hist = new Float32Array(16);
+      for (let i = 0; i < 1024; i++) {
+        const z = Math.max(-2.5, Math.min(2.5, (lum[i] - mean) / std));
+        const bin = Math.min(15, Math.max(0, Math.floor(((z + 2.5) / 5.0) * 16)));
+        hist[bin] += 1;
+      }
+      let hNorm = 0;
+      for (let i = 0; i < 16; i++) hNorm += hist[i] * hist[i];
+      hNorm = Math.sqrt(hNorm) || 1;
+      for (let i = 0; i < 16; i++) hist[i] /= hNorm;
+      return { grid: Array.from(grid), hist: Array.from(hist) };
+    }
+    function mainCosSim(a, b) {
+      if (!a || !b || a.length !== b.length) return 0;
+      let dot = 0;
+      for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+      return dot;
+    }
+    function mainFaceScore(ref, cur) {
+      if (!ref || !cur || !Array.isArray(ref.grid) || !Array.isArray(ref.hist)) return 0;
+      return 0.65 * mainCosSim(ref.grid, cur.grid) + 0.35 * mainCosSim(ref.hist, cur.hist);
     }
     async function verifyMainFaceId(ov, lens) {
       let ref = null;
       try { ref = JSON.parse(localStorage.getItem("sv_main_face_vec_v2") || "null"); } catch (e) {}
-      if (!ref) {
-        faceIdEnrolled = false; try { localStorage.removeItem("solvyaone_faceid"); } catch (e) {}
+      if (!ref || !Array.isArray(ref.grid) || !Array.isArray(ref.hist)) {
+        faceIdEnrolled = false;
+        try { localStorage.removeItem("solvyaone_faceid"); localStorage.removeItem("sv_main_face_vec_v2"); } catch (e) {}
         ov.classList.remove("scanning"); $("#faceTitle").textContent = "Set up Face ID";
-        $("#faceSub").textContent = "No registered face found. Create Face ID first.";
+        $("#faceSub").textContent = "Please register your Face ID to enable face unlock.";
         $("#faceEnrollBtn").style.display = "inline-flex";
         return;
       }
@@ -6503,20 +6554,20 @@
       }
       await new Promise(r => setTimeout(r, 600));
       let best = 0;
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
-        const p = Math.round(((i + 1) / 7) * 100);
+        const p = Math.round(((i + 1) / 8) * 100);
         lens.style.setProperty("--p", p); $("#facePct").textContent = "Matching face... " + p + "%";
-        const vec = capMainFaceVec(v);
+        const vec = await capMainFaceVec(v);
         if (vec) {
-          let dot = 0; for (let k = 0; k < 576; k++) dot += ref[k] * vec[k];
-          if (dot > best) best = dot;
-          if (best >= 0.89) break;
+          const score = mainFaceScore(ref, vec);
+          if (score > best) best = score;
+          if (best >= 0.84) break;
         }
-        await new Promise(r => setTimeout(r, 280));
+        await new Promise(r => setTimeout(r, 260));
       }
       stopMainFaceCam(); ov.classList.remove("scanning");
-      if (best >= 0.89) {
+      if (best >= 0.84) {
         ov.classList.add("verified"); lens.style.setProperty("--p", 100);
         $("#faceTitle").textContent = "Verified"; $("#facePct").textContent = Math.round(best*100) + "% match";
         chime();
@@ -6549,13 +6600,13 @@
       }
       await new Promise(r => setTimeout(r, 650));
       const samples = [];
-      for (let s = 0; s < 3; s++) {
+      for (let s = 0; s < 4; s++) {
         if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
-        lens.style.setProperty("--p", Math.round(((s+1)/3)*100));
-        $("#facePct").textContent = "Capturing sample " + (s + 1) + "/3...";
-        const vec = capMainFaceVec(v);
+        lens.style.setProperty("--p", Math.round(((s+1)/4)*100));
+        $("#facePct").textContent = "Capturing sample " + (s + 1) + "/4...";
+        const vec = await capMainFaceVec(v);
         if (vec) samples.push(vec);
-        await new Promise(r => setTimeout(r, 320));
+        await new Promise(r => setTimeout(r, 300));
       }
       stopMainFaceCam();
       if (samples.length < 2) {
@@ -6566,12 +6617,17 @@
         $("#faceEnrollBtn").style.display = "inline-flex";
         return;
       }
-      const avg = new Array(576).fill(0);
-      samples.forEach(sv => sv.forEach((val, idx) => avg[idx] += val / samples.length));
-      const nrm = Math.sqrt(avg.reduce((s, x) => s + x * x, 0)) || 1;
-      for (let i = 0; i < 576; i++) avg[i] /= nrm;
+      const avgGrid = new Array(64).fill(0), avgHist = new Array(16).fill(0);
+      samples.forEach(sv => {
+        sv.grid.forEach((val, idx) => avgGrid[idx] += val / samples.length);
+        sv.hist.forEach((val, idx) => avgHist[idx] += val / samples.length);
+      });
+      const gNrm = Math.sqrt(avgGrid.reduce((s, x) => s + x * x, 0)) || 1;
+      const hNrm = Math.sqrt(avgHist.reduce((s, x) => s + x * x, 0)) || 1;
+      for (let i = 0; i < 64; i++) avgGrid[i] /= gNrm;
+      for (let i = 0; i < 16; i++) avgHist[i] /= hNrm;
       faceIdEnrolled = true;
-      try { localStorage.setItem("solvyaone_faceid", "1"); localStorage.setItem("sv_main_face_vec_v2", JSON.stringify(avg)); } catch (e) {}
+      try { localStorage.setItem("solvyaone_faceid", "1"); localStorage.setItem("sv_main_face_vec_v2", JSON.stringify({ grid: avgGrid, hist: avgHist })); } catch (e) {}
       syncFaceStatusUI();
       ov.classList.remove("scanning"); ov.classList.add("verified");
       $("#faceTitle").textContent = "Face ID Enabled"; $("#facePct").textContent = "100% Locked";
@@ -6622,23 +6678,57 @@
       };
     }
 
+    async function getPublicCfg() {
+      if (window.__svPublicCfg && window.__svPublicCfg.supabaseUrl) return window.__svPublicCfg;
+      try {
+        const r = await fetch("/api/public");
+        if (r.ok) { window.__svPublicCfg = await r.json(); return window.__svPublicCfg; }
+      } catch (e) {}
+      return {};
+    }
     $$(".gbtn").forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         animateIcon(btn);
-        let savedEm = "", savedNm = "";
-        try {
-          const prev = getAuthSession();
-          if (prev && prev.email && prev.email !== "member@gmail.com") { savedEm = prev.email; savedNm = prev.name || ""; }
-        } catch (e) {}
-        const em = (prompt("Enter your Google Email:", savedEm || "") || "").trim();
-        if (!em || !/^\S+@\S+\.\S+$/.test(em)) { toast("Enter a valid Google email"); return; }
-        const defName = savedNm || em.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-        const nm = (prompt("Your Name:", defName) || defName).trim();
+        btn.classList.add("load");
+        const cfg = await getPublicCfg();
+        if (!cfg || !cfg.supabaseUrl) {
+          btn.classList.remove("load");
+          toast("Google Sign-In is not configured on server");
+          return;
+        }
+        const redirectTo = encodeURIComponent(location.origin + "/");
+        location.href = cfg.supabaseUrl.replace(/\/+$/, "") + "/auth/v1/authorize?provider=google&redirect_to=" + redirectTo;
+      };
+    });
+    async function handleGoogleOAuthCallback() {
+      const h = location.hash || "";
+      if (!h.includes("access_token=") && !h.includes("error_description=")) return false;
+      const params = new URLSearchParams(h.replace(/^#/, ""));
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      const errDesc = params.get("error_description") || params.get("error");
+      if (errDesc) { toast("Google sign-in failed: " + errDesc); return false; }
+      const accessToken = params.get("access_token");
+      if (!accessToken) return false;
+      try {
+        toast("Completing Google sign-in...");
+        const r = await fetch("/api/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ access_token: accessToken })
+        });
+        const data = await r.json();
+        if (!r.ok || !data.email) { toast(data.detail || "Google sign-in failed"); return false; }
+        const em = data.email;
+        const nm = (data.user && data.user.username) || em.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
         window.__skipMandatoryFace = true;
         window.__isNewSignupFlow = false;
         completeAuthLogin({ name: nm || "SolvyaOne User", email: em, provider: "google", signedInAt: Date.now() });
-      };
-    });
+        return true;
+      } catch (e) {
+        toast("Google sign-in error");
+        return false;
+      }
+    }
 
     const spEl = $("#sp"), spMs = $$("#meter i"), spMl = $("#meter b");
     const pwCols = ["#ef4444", "#f59e0b", "#2563eb", "#059669"], pwNm = ["Weak", "Fair", "Good", "Strong"];
@@ -6654,8 +6744,20 @@
     if (spEl) { spEl.oninput = updateStrength; updateStrength(); }
     if ($("#chk")) $("#chk").onclick = () => { animateIcon($("#chk i")); $("#chk").classList.toggle("off"); };
 
+    let otpTargetEmail = "";
+    async function sendRealOtp(email, mode) {
+      const r = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, mode: mode || "signup" })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || "Could not send verification email");
+      return data;
+    }
+
     if ($("#sbtn")) {
-      $("#sbtn").onclick = e => {
+      $("#sbtn").onclick = async e => {
         const nm = ($("#sn").value || "").trim();
         const em = ($("#se").value || "").trim();
         const pw = ($("#sp").value || "").trim();
@@ -6663,28 +6765,46 @@
         if (!/^\S+@\S+\.\S+$/.test(em)) { shakeEl($("#sef")); toast("Enter a valid email"); $("#se").focus(); return; }
         if (pw.length < 6) { shakeEl($("#sp").closest(".fld")); toast("Password must be 6+ characters"); $("#sp").focus(); return; }
         if ($("#chk").classList.contains("off")) { shakeEl($("#chk")); toast("Please accept Terms & Privacy"); return; }
-        authLoad(e.currentTarget, () => {
+        const btn = e.currentTarget;
+        tick(); btn.classList.add("load");
+        try {
+          await sendRealOtp(em, "signup");
           otpMode = "signup";
+          otpTargetEmail = em;
           window.__isNewSignupFlow = true;
           $("#mask").textContent = em[0] + "***@" + em.split("@")[1];
           go("otp");
           openOtp();
-        });
+          toast("OTP sent to " + em);
+        } catch (err) {
+          toast(err.message || "Failed to send OTP");
+        } finally {
+          btn.classList.remove("load");
+        }
       };
     }
 
     function openForgot() { tick(); $("#fpCard")?.classList.remove("sent"); go("forgot"); }
     function resendForgot() { tick(); toast("OTP resent"); }
     if ($("#fpBtn")) {
-      $("#fpBtn").onclick = e => {
+      $("#fpBtn").onclick = async e => {
         const em = ($("#fpe").value || "").trim();
         if (!/^\S+@\S+\.\S+$/.test(em)) { shakeEl($("#fpef")); toast("Enter a valid email"); $("#fpe").focus(); return; }
-        authLoad(e.currentTarget, () => {
+        const btn = e.currentTarget;
+        tick(); btn.classList.add("load");
+        try {
+          await sendRealOtp(em, "forgot");
           otpMode = "forgot";
+          otpTargetEmail = em;
           $("#mask").textContent = em[0] + "***@" + em.split("@")[1];
           go("otp");
           openOtp();
-        });
+          toast("OTP sent to " + em);
+        } catch (err) {
+          toast(err.message || "Failed to send OTP");
+        } finally {
+          btn.classList.remove("load");
+        }
       };
     }
 
@@ -6696,46 +6816,64 @@
       bx.forEach((b, i) => {
         const had = b.textContent;
         b.textContent = v[i] || "";
-        b.classList.toggle("on", i === v.length && v.length < 4);
+        b.classList.toggle("on", i === v.length && v.length < 6);
         if (v[i] && !had) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); tick(); }
       });
-      if (v.length === 4 && !otpBusy) verifyOtp();
+      if (v.length === 6 && !otpBusy) verifyOtp();
     }
-    function verifyOtp() {
+    async function verifyOtp() {
       otpBusy = true; oi.blur(); bx.forEach(b => b.classList.remove("on"));
       otpRow.classList.add("ver"); otpCard.classList.add("ver");
-      setTimeout(() => {
-        const c = otpRow.offsetWidth / 2;
-        bx.forEach(b => b.style.setProperty("--tx", (c - (b.offsetLeft + b.offsetWidth / 2)) + "px"));
-        otpRow.classList.remove("ver"); otpCard.classList.add("done"); chime();
-      }, 900);
+      try {
+        const r = await fetch("/api/auth/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: otpTargetEmail, token: oi.value, mode: otpMode })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.ok) throw new Error(data.detail || "Invalid or expired OTP");
+        setTimeout(() => {
+          const c = otpRow.offsetWidth / 2;
+          bx.forEach(b => b.style.setProperty("--tx", (c - (b.offsetLeft + b.offsetWidth / 2)) + "px"));
+          otpRow.classList.remove("ver"); otpCard.classList.add("done"); chime();
+        }, 650);
+      } catch (err) {
+        otpBusy = false;
+        otpRow.classList.remove("ver"); otpCard.classList.remove("ver");
+        oi.value = "";
+        renderOtp();
+        shakeEl(otpRow);
+        toast(err.message || "Invalid OTP — check your email");
+        setTimeout(() => oi.focus(), 200);
+      }
     }
     function openOtp() {
       if (!oi) return;
       otpBusy = false; oi.value = "";
       otpCard.className = "card glass"; otpRow.classList.remove("ver");
-      otpCode = String(1000 + Math.floor(Math.random() * 9000));
-      $("#smsc").textContent = otpCode;
       renderOtp();
       setTimeout(() => oi.focus(), 500);
     }
     if (oi) {
-      oi.oninput = () => { oi.value = oi.value.replace(/\D/g, "").slice(0, 4); renderOtp(); };
+      oi.oninput = () => { oi.value = oi.value.replace(/\D/g, "").slice(0, 6); renderOtp(); };
       otpRow.onclick = () => { if (!otpBusy) { tick(); oi.focus(); } };
-      $("#fill").onclick = () => {
-        if (otpBusy) return; tick(); oi.value = ""; let i = 0;
-        const t = setInterval(() => { oi.value = otpCode.slice(0, ++i); renderOtp(); if (i >= 4) clearInterval(t); }, 140);
-      };
-      $("#rs").onclick = () => {
-        if (otpBusy) return; tick();
-        otpCode = String(1000 + Math.floor(Math.random() * 9000));
-        $("#smsc").textContent = otpCode;
-      };
+      if ($("#rs")) {
+        $("#rs").onclick = async () => {
+          if (otpBusy || !otpTargetEmail) return;
+          tick();
+          try {
+            await sendRealOtp(otpTargetEmail, otpMode);
+            toast("New 6-digit OTP sent to " + otpTargetEmail);
+          } catch (err) {
+            toast(err.message || "Could not resend OTP");
+          }
+        };
+      }
       $("#cont").onclick = () => {
         if (otpMode === "forgot") { $("#np1").value = ""; $("#np2").value = ""; go("newpass"); }
         else {
           const nm = ($("#sn")?.value || "").trim() || "SolvyaOne Member";
-          const em = ($("#se")?.value || "").trim() || "member@solvyaone.ai";
+          const em = otpTargetEmail || ($("#se")?.value || "").trim() || "member@solvyaone.ai";
           const newSess = { name: nm, email: em, signedInAt: Date.now() };
           saveAuthSession(newSess);
           try {
@@ -6782,7 +6920,8 @@
       const foot = $("#loginSignupFoot");
       if (foot) foot.style.display = hasRegisteredAccount() ? "none" : "";
     }
-    (function initAuthRoute() {
+    (async function initAuthRoute() {
+      if (await handleGoogleOAuthCallback()) return;
       syncLoginSignupVisibility();
       const sess = getAuthSession();
       if (hasRegisteredAccount()) {
