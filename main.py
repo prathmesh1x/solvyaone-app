@@ -902,74 +902,56 @@ async def api_images(request: Request):
     q = " ".join(clean.split()) or raw_q
     imgs: List[Dict[str, str]] = []
     seen_urls = set()
-    hdrs = {
-        "User-Agent": "SolvyaOneApp/2.0 (https://solvyaone.online)",
-        "Accept": "application/json",
+    bing_hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
     }
 
-    # 1. Wikipedia Opensearch + Page Summary (fast, reliable JSON API)
     try:
-        async with httpx.AsyncClient(timeout=2.8) as client:
-            sr = await client.get(
-                "https://en.wikipedia.org/w/api.php",
-                params={"action": "opensearch", "search": q, "limit": 4, "namespace": 0, "format": "json"},
-                headers=hdrs,
+        import html as _html
+        async with httpx.AsyncClient(timeout=3.2, follow_redirects=True) as client:
+            br = await client.get(
+                "https://www.bing.com/images/async",
+                params={"q": q, "first": "1", "count": "10", "adlt": "moderate"},
+                headers=bing_hdrs,
             )
-            titles = (sr.json()[1] if sr.status_code == 200 and len(sr.json()) > 1 else [])
-            for title in titles[:4]:
-                pr = await client.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}", headers=hdrs)
-                if pr.status_code == 200:
-                    pd = pr.json()
-                    thumb = (pd.get("thumbnail") or {}).get("source") or (pd.get("originalimage") or {}).get("source")
-                    if thumb and thumb not in seen_urls:
-                        seen_urls.add(thumb)
-                        imgs.append({
-                            "url": thumb,
-                            "fallback": thumb,
-                            "title": (pd.get("title") or title)[:60],
-                            "source": "wikipedia.org",
-                        })
-                if len(imgs) >= 4:
-                    break
+            if br.status_code == 200 and br.text:
+                for raw_m in _re.findall(r'm="([^"]+)"', br.text):
+                    try:
+                        meta = json.loads(_html.unescape(raw_m))
+                        u = (meta.get("murl") or "").strip()
+                        t = (meta.get("t") or q).strip()[:60]
+                        if u.startswith("https://") and u not in seen_urls and not any(x in u.lower() for x in ("bing.com", "gstatic", "doubleclick")):
+                            seen_urls.add(u)
+                            domain = u.split("/")[2].replace("www.", "") if len(u.split("/")) > 2 else "web"
+                            imgs.append({"url": u, "fallback": meta.get("turl") or u, "title": t, "source": domain})
+                        if len(imgs) >= 4:
+                            break
+                    except Exception:
+                        continue
     except Exception:
         pass
 
-    # 2. Wikimedia Commons Image Search API (reliable JSON API for any topic)
-    if len(imgs) < 3:
+    if len(imgs) < 2:
+        hdrs = {"User-Agent": "SolvyaOneApp/2.0 (https://solvyaone.online)", "Accept": "application/json"}
         try:
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                cr = await client.get(
-                    "https://commons.wikimedia.org/w/api.php",
-                    params={
-                        "action": "query",
-                        "generator": "search",
-                        "gsrnamespace": "6",
-                        "gsrsearch": q,
-                        "gsrlimit": "6",
-                        "prop": "imageinfo",
-                        "iiprop": "url|mime",
-                        "iiurlwidth": "640",
-                        "format": "json",
-                    },
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                sr = await client.get(
+                    "https://en.wikipedia.org/w/api.php",
+                    params={"action": "opensearch", "search": q, "limit": 4, "namespace": 0, "format": "json"},
                     headers=hdrs,
                 )
-                if cr.status_code == 200:
-                    pages = (cr.json().get("query") or {}).get("pages") or {}
-                    for pg in pages.values():
-                        info = (pg.get("imageinfo") or [{}])[0]
-                        mime = (info.get("mime") or "").lower()
-                        u = info.get("thumburl") or info.get("url") or ""
-                        if u.startswith("https://") and ("jpeg" in mime or "jpg" in mime or "png" in mime or "webp" in mime) and u not in seen_urls:
-                            seen_urls.add(u)
-                            t = (pg.get("title") or q).replace("File:", "").rsplit(".", 1)[0][:60]
-                            imgs.append({
-                                "url": u,
-                                "fallback": u,
-                                "title": t,
-                                "source": "commons.wikimedia.org",
-                            })
-                        if len(imgs) >= 4:
-                            break
+                titles = (sr.json()[1] if sr.status_code == 200 and len(sr.json()) > 1 else [])
+                for title in titles[:4]:
+                    pr = await client.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}", headers=hdrs)
+                    if pr.status_code == 200:
+                        pd = pr.json()
+                        thumb = (pd.get("thumbnail") or {}).get("source") or (pd.get("originalimage") or {}).get("source")
+                        if thumb and thumb not in seen_urls:
+                            seen_urls.add(thumb)
+                            imgs.append({"url": thumb, "fallback": thumb, "title": (pd.get("title") or title)[:60], "source": "wikipedia.org"})
+                    if len(imgs) >= 4:
+                        break
         except Exception:
             pass
 
@@ -1024,6 +1006,213 @@ async def api_generate_image(request: Request):
     raise HTTPException(502, "Image generation server is busy right now. Please try again in a moment.")
 
 
+def _default_admin_providers() -> List[Dict[str, Any]]:
+    return [
+        {"id": "m1", "name": "Groq", "model": "llama-3.1-8b-instant", "apiKey": "", "health": "Online" if GROQ_API_KEY else "No Key", "active": bool(GROQ_API_KEY), "share": 60, "cost": 0.0, "rpm": 60, "requests": 0},
+        {"id": "m2", "name": "Google Gemini", "model": "gemini-2.5-flash", "apiKey": "", "health": "Standby" if GEMINI_API_KEY else "No Key", "active": bool(GEMINI_API_KEY), "share": 30, "cost": 0.0, "rpm": 60, "requests": 0},
+        {"id": "m3", "name": "Cloudflare AI", "model": "@cf/meta/llama-3.1-8b-instruct", "apiKey": "", "health": "Standby" if (CF_ACCOUNT_ID and CF_API_TOKEN) else "No Key", "active": bool(CF_ACCOUNT_ID and CF_API_TOKEN), "share": 10, "cost": 0.0, "rpm": 60, "requests": 0},
+        {"id": "m4", "name": "", "model": "", "apiKey": "", "health": "Unconfigured", "active": False, "share": 0, "cost": 0.0, "rpm": 60, "requests": 0},
+        {"id": "m5", "name": "", "model": "", "apiKey": "", "health": "Unconfigured", "active": False, "share": 0, "cost": 0.0, "rpm": 60, "requests": 0},
+    ]
+
+
+def _merged_admin_providers(st: Dict[str, Any]) -> List[Dict[str, Any]]:
+    ac = st.get("admin_console") or {}
+    saved = ac.get("providers") or []
+    metrics = (st.get("ai_metrics") or {}).get("by_provider") or {}
+    base = _default_admin_providers()
+    out = []
+    for i, b in enumerate(base):
+        item = dict(b)
+        if i < len(saved) and isinstance(saved[i], dict):
+            s = saved[i]
+            if s.get("name"):
+                item["name"] = s["name"]
+            if s.get("model"):
+                item["model"] = s["model"]
+            if s.get("apiKey"):
+                item["apiKey"] = s["apiKey"]
+            if "active" in s and s.get("name"):
+                item["active"] = bool(s["active"])
+            if s.get("health") and s.get("name"):
+                item["health"] = s["health"]
+            if "share" in s:
+                item["share"] = s["share"]
+            if "rpm" in s:
+                item["rpm"] = s["rpm"]
+        pm = metrics.get(item["id"]) or {}
+        item["requests"] = int(pm.get("requests") or 0)
+        item["cost"] = round(float(pm.get("cost") or 0.0), 2)
+        if item["name"] and item["active"] and item["health"] in ("Unconfigured", "No Key"):
+            item["health"] = "Online"
+        out.append(item)
+    return out
+
+
+async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], sys_msg: str, question: str, temp: float) -> Optional[str]:
+    name = (p.get("name") or "").lower()
+    model = (p.get("model") or "").strip()
+    key = (p.get("apiKey") or "").strip()
+    if not p.get("active") or not name:
+        return None
+    if "gemini" in name or "google" in name:
+        use_key = key or GEMINI_API_KEY
+        if not use_key:
+            return None
+        m = model or "gemini-2.5-flash"
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            r = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={use_key}",
+                headers={"User-Agent": "SolvyaOne/2.0"},
+                json={
+                    "systemInstruction": {"parts": [{"text": sys_msg}]},
+                    "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
+                    "generationConfig": {"temperature": temp, "maxOutputTokens": 1800},
+                },
+            )
+            if r.status_code == 200:
+                cands = r.json().get("candidates") or []
+                if cands:
+                    txt = "".join(pt.get("text", "") for pt in cands[0].get("content", {}).get("parts", [])).strip()
+                    if txt:
+                        return txt
+        return None
+
+    if "cloudflare" in name:
+        if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+            return None
+        m = model or "@cf/meta/llama-3.1-8b-instruct"
+        async with httpx.AsyncClient(timeout=16.0) as client:
+            r = await client.post(
+                f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{m}",
+                headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                json={"messages": msgs},
+            )
+            if r.status_code == 200:
+                txt = (r.json().get("result", {}).get("response") or "").strip()
+                if txt:
+                    return txt
+        return None
+
+    base_url = "https://api.groq.com/openai/v1/chat/completions"
+    use_key = key or (GROQ_API_KEY if "groq" in name else "")
+    if "openai" in name and "openrouter" not in name:
+        base_url = "https://api.openai.com/v1/chat/completions"
+        use_key = key
+        model = model or "gpt-4o-mini"
+    elif "openrouter" in name:
+        base_url = "https://openrouter.ai/api/v1/chat/completions"
+        use_key = key
+        model = model or "openai/gpt-4o-mini"
+    elif "deepseek" in name:
+        base_url = "https://api.deepseek.com/v1/chat/completions"
+        use_key = key
+        model = model or "deepseek-chat"
+    elif "together" in name:
+        base_url = "https://api.together.xyz/v1/chat/completions"
+        use_key = key
+        model = model or "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+    elif "mistral" in name:
+        base_url = "https://api.mistral.ai/v1/chat/completions"
+        use_key = key
+        model = model or "mistral-small-latest"
+    else:
+        model = model or "llama-3.1-8b-instant"
+
+    if not use_key:
+        return None
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        r = await client.post(
+            base_url,
+            headers={"Authorization": f"Bearer {use_key}", "Content-Type": "application/json"},
+            json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 1800},
+        )
+        if r.status_code == 200:
+            txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
+            if txt:
+                return txt
+    return None
+
+
+@app.get("/api/admin/console")
+async def get_admin_console():
+    st = await _load_state()
+    ac = st.get("admin_console") or {}
+    metrics = st.get("ai_metrics") or {"requests": 0, "cost": 0.0, "by_provider": {}}
+    providers = _merged_admin_providers(st)
+    emap = st.get("email_map") or {}
+    uplans = st.get("user_plans") or {}
+    uquotas = st.get("user_quotas") or {}
+    users_list = []
+    for em, un in emap.items():
+        q_info = uquotas.get(em) or {}
+        users_list.append({
+            "id": f"u_{un}",
+            "name": un,
+            "email": em,
+            "plan": uplans.get(un) or q_info.get("plan") or "Free",
+            "requests": int(q_info.get("usedDaily") or 0),
+            "status": "Banned" if un in (st.get("banned_users") or []) else "Active",
+            "lastLogin": q_info.get("lastLogin") or "Active",
+        })
+    return {
+        "ok": True,
+        "providers": providers,
+        "defaultModel": ac.get("defaultModel") or "m1",
+        "fallbackModel": ac.get("fallbackModel") or "m2",
+        "features": ac.get("features") or {},
+        "plans": ac.get("plans") or [],
+        "metrics": {
+            "requests": int(metrics.get("requests") or 0),
+            "cost": round(float(metrics.get("cost") or 0.0), 2),
+        },
+        "users": users_list,
+    }
+
+
+@app.post("/api/admin/console")
+async def save_admin_console(request: Request):
+    body = await request.json()
+    st = await _load_state()
+    ac = dict(st.get("admin_console") or {})
+    for k in ("providers", "defaultModel", "fallbackModel", "features", "plans", "featureConfigs"):
+        if k in body:
+            ac[k] = body[k]
+    st["admin_console"] = ac
+    await _save_state(st)
+    return {"ok": True, "publishedAt": int(time.time() * 1000)}
+
+
+@app.post("/api/admin/user-quota")
+async def admin_user_quota(request: Request):
+    body = await request.json()
+    email = (body.get("email") or "").strip().lower()
+    action = (body.get("action") or "reset").strip().lower()
+    if not email:
+        raise HTTPException(400, "User email required.")
+    st = await _load_state()
+    uquotas = dict(st.get("user_quotas") or {})
+    cur = dict(uquotas.get(email) or {"usedDaily": 0, "usedWeekly": 0, "plan": "free"})
+    if action == "reset":
+        cur["usedDaily"] = 0
+        cur["usedWeekly"] = 0
+        cur["resetAt"] = int(time.time() * 1000) + 5 * 3600000
+    if "plan" in body:
+        cur["plan"] = str(body["plan"]).lower()
+    uquotas[email] = cur
+    st["user_quotas"] = uquotas
+    await _save_state(st)
+    return {"ok": True, "quota": cur}
+
+
+@app.get("/api/user/usage")
+async def get_user_usage(email: str = ""):
+    em = email.strip().lower()
+    st = await _load_state()
+    q_info = (st.get("user_quotas") or {}).get(em) or {"usedDaily": 0, "usedWeekly": 0, "plan": "free", "resetAt": int(time.time() * 1000) + 5 * 3600000}
+    return {"ok": True, "usage": q_info}
+
+
 @app.post("/api/chat")
 async def chat_api(req: ChatReq):
     if _has_abuse(req.question):
@@ -1033,7 +1222,57 @@ async def chat_api(req: ChatReq):
         st = await _load_state()
         ai_cfg = st.get("ai") or {}
         temp_pct = int(ai_cfg.get("temp") or 50)
-        ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
+        used_pid = "m1"
+        ac = st.get("admin_console") or {}
+        provs = _merged_admin_providers(st)
+        def_id = ac.get("defaultModel") or "m1"
+        fb_id = ac.get("fallbackModel") or "m2"
+        ordered = []
+        for pid in [def_id, fb_id] + [x["id"] for x in provs]:
+            p = next((x for x in provs if x["id"] == pid), None)
+            if p and p not in ordered and p.get("active") and p.get("name"):
+                ordered.append(p)
+        ans = None
+        if ordered and not (req.attachments or []):
+            now_ist_dt = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+            now_s = now_ist_dt.strftime("%I:%M %p, %d %B %Y (IST)")
+            sys_m = f"You are SOLVYAONE AI. Reply clearly in simple language with ## headings, **bold** key points, clean Markdown tables, and ```mermaid diagrams when helpful. Current live time: {now_s}."
+            m_list = [{"role": "system", "content": sys_m}, {"role": "user", "content": req.question[:2000]}]
+            for p in ordered:
+                try:
+                    res_txt = await _call_custom_provider(p, m_list, sys_m, req.question, max(0.1, min(1.0, temp_pct / 100.0)))
+                    if res_txt:
+                        ans = res_txt
+                        used_pid = p["id"]
+                        break
+                except Exception:
+                    continue
+        if not ans:
+            ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
+        try:
+            metrics = dict(st.get("ai_metrics") or {"requests": 0, "cost": 0.0, "by_provider": {}})
+            metrics["requests"] = int(metrics.get("requests") or 0) + 1
+            req_cost = 0.05
+            metrics["cost"] = round(float(metrics.get("cost") or 0.0) + req_cost, 2)
+            by_p = dict(metrics.get("by_provider") or {})
+            pm = dict(by_p.get(used_pid) or {"requests": 0, "cost": 0.0})
+            pm["requests"] = int(pm.get("requests") or 0) + 1
+            pm["cost"] = round(float(pm.get("cost") or 0.0) + req_cost, 2)
+            by_p[used_pid] = pm
+            metrics["by_provider"] = by_p
+            st["ai_metrics"] = metrics
+            em_key = (req.email or "").strip().lower()
+            if em_key:
+                uq = dict(st.get("user_quotas") or {})
+                cur_q = dict(uq.get(em_key) or {"usedDaily": 0, "usedWeekly": 0, "plan": "free"})
+                cur_q["usedDaily"] = int(cur_q.get("usedDaily") or 0) + 1
+                cur_q["usedWeekly"] = int(cur_q.get("usedWeekly") or 0) + 1
+                cur_q["lastLogin"] = "Active now"
+                uq[em_key] = cur_q
+                st["user_quotas"] = uq
+            await _save_state(st)
+        except Exception:
+            pass
         if ans.startswith("AI service error"):
             await _push_alert("AI Error", ans, "/api/chat", "Check GROQ_API_KEY / GEMINI_API_KEY in Render Environment or switch AI model in Admin.")
         return {"reply": ans}
