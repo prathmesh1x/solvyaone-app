@@ -4158,6 +4158,26 @@
       }
       return st;
     }
+    async function syncUserUsageFromServer() {
+      try {
+        const sess = typeof getAuthSession === "function" ? getAuthSession() : null;
+        if (!sess || !sess.email) return;
+        const r = await fetch("/api/user/usage?email=" + encodeURIComponent(sess.email));
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d && d.usage) {
+          const cur = getUsageState();
+          cur.usedDaily = Number(d.usage.usedDaily || 0);
+          cur.usedWeekly = Number(d.usage.usedWeekly || 0);
+          if (d.usage.plan) cur.plan = d.usage.plan;
+          if (d.usage.resetAt) cur.resetAt = Number(d.usage.resetAt);
+          saveUsageState(cur);
+          if (typeof renderUsageUI === "function") renderUsageUI();
+        }
+      } catch (e) {}
+    }
+    setTimeout(syncUserUsageFromServer, 1200);
+    setInterval(syncUserUsageFromServer, 15000);
     function saveUsageState(st) {
       try { localStorage.setItem(USAGE_KEY, JSON.stringify(st)); } catch (e) {}
     }
@@ -5115,7 +5135,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, history: hist, username: uname, mode: tier, attachments: [] }),
+          body: JSON.stringify({ question: q, history: hist, username: uname, email: (sess && sess.email) || "", mode: tier, attachments: [] }),
           signal: ctl ? ctl.signal : undefined
         });
         const raw = await res.text();

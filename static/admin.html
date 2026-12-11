@@ -1552,14 +1552,14 @@
       dataVer: ADMIN_DATA_VER,
       users: [],
       providers: [
-        { id: "m1", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60 },
-        { id: "m2", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60 },
-        { id: "m3", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60 },
-        { id: "m4", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60 },
-        { id: "m5", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60 }
+        { id: "m1", name: "Groq", model: "llama-3.1-8b-instant", apiKey: "", health: "Online", active: true, share: 60, cost: 0, rpm: 60, requests: 0 },
+        { id: "m2", name: "Google Gemini", model: "gemini-2.5-flash", apiKey: "", health: "Standby", active: true, share: 30, cost: 0, rpm: 60, requests: 0 },
+        { id: "m3", name: "Cloudflare AI", model: "@cf/meta/llama-3.1-8b-instruct", apiKey: "", health: "Standby", active: true, share: 10, cost: 0, rpm: 60, requests: 0 },
+        { id: "m4", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60, requests: 0 },
+        { id: "m5", name: "", model: "", apiKey: "", health: "Unconfigured", active: false, share: 0, cost: 0, rpm: 60, requests: 0 }
       ],
-      defaultModel: "",
-      fallbackModel: "",
+      defaultModel: "m1",
+      fallbackModel: "m2",
       features: {
         global_all: true,
         ai_chat: true,
@@ -2395,6 +2395,18 @@
           bc.close();
         }
       } catch (e) {}
+      fetch("/api/admin/console", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providers: ADMIN_STATE.providers,
+          defaultModel: ADMIN_STATE.defaultModel,
+          fallbackModel: ADMIN_STATE.fallbackModel,
+          features: ADMIN_STATE.features,
+          plans: ADMIN_STATE.plans,
+          featureConfigs: ADMIN_STATE.featureConfigs
+        })
+      }).catch(() => {});
       if (ADMIN_STATE.appConfig && ADMIN_STATE.appConfig.backendUrl) {
         fetch(ADMIN_STATE.appConfig.backendUrl.replace(/\/$/, "") + "/api/entitlements/resolve", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -2463,7 +2475,12 @@
     }
     function resetUserQuota(uid) {
       const u = ADMIN_STATE.users.find(x => x.id === uid); if (!u) return;
-      u.requests = 0; saveAdminState(); closeAdmModal(); renderModule(1); sfx(620); toast("Usage quota reset");
+      u.requests = 0; saveAdminState(); closeAdmModal(); renderModule(1); sfx(620);
+      fetch("/api/admin/user-quota", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: u.email, action: "reset" })
+      }).then(() => toast("Usage quota reset live ✓")).catch(() => toast("Usage quota reset locally"));
     }
     function deleteUser(uid) {
       ADMIN_STATE.users = ADMIN_STATE.users.filter(x => x.id !== uid);
@@ -2737,7 +2754,58 @@
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
 
+    let _lastConsoleSync = 0;
+    async function syncLiveBackendConsole(force = false) {
+      const now = Date.now();
+      if (!force && (now - _lastConsoleSync) < 4000) return;
+      _lastConsoleSync = now;
+      try {
+        const r = await fetch("/api/admin/console");
+        if (!r.ok) return;
+        const d = await r.json();
+        if (Array.isArray(d.providers)) {
+          ADMIN_STATE.providers = d.providers.map((sp, i) => {
+            const loc = ADMIN_STATE.providers[i] || {};
+            return { ...loc, ...sp, apiKey: (loc.apiKey && !sp.apiKey) ? loc.apiKey : (sp.apiKey || "") };
+          });
+        }
+        if (d.defaultModel) ADMIN_STATE.defaultModel = d.defaultModel;
+        if (d.fallbackModel) ADMIN_STATE.fallbackModel = d.fallbackModel;
+        if (d.metrics) {
+          ADMIN_STATE.liveMetrics = d.metrics;
+          if (ADMIN_STATE.analytics) {
+            ADMIN_STATE.analytics.totalRequests = d.metrics.requests || 0;
+            ADMIN_STATE.analytics.totalApiCost = d.metrics.cost || 0;
+          }
+        }
+        if (Array.isArray(d.users) && d.users.length) {
+          d.users.forEach(su => {
+            const ex = ADMIN_STATE.users.find(u => (u.email || "").toLowerCase() === (su.email || "").toLowerCase());
+            if (ex) {
+              ex.requests = su.requests ?? ex.requests;
+              ex.plan = su.plan || ex.plan;
+              ex.status = (su.status || "active").toLowerCase();
+            } else {
+              ADMIN_STATE.users.unshift({
+                id: su.id || ("u_" + Date.now()),
+                name: su.name || "User",
+                email: su.email,
+                plan: su.plan || "Free",
+                status: (su.status || "active").toLowerCase(),
+                requests: su.requests || 0,
+                lastLogin: su.lastLogin || "Active"
+              });
+            }
+          });
+        }
+        try { localStorage.setItem(ADMIN_DRAFT_KEY, JSON.stringify(ADMIN_STATE)); } catch (e) {}
+        if (typeof curModule === "number" && (curModule === 0 || curModule === 1 || curModule === 2 || curModule === 5)) {
+          renderModule(curModule);
+        }
+      } catch (e) {}
+    }
     function syncFromMainSite(silent = false) {
+      syncLiveBackendConsole(!silent);
       try {
         const mainUsersRaw = localStorage.getItem("sv_main_users_v1");
         if (mainUsersRaw) {
