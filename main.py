@@ -757,8 +757,9 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
             "ALWAYS reply in natural, easy Hinglish (Roman script) — never switch to Devanagari Hindi unless they wrote in Devanagari. "
             "For casual greetings or short questions, reply warmly in 1-2 crisp sentences. "
             "When an image is attached, inspect it directly and explain clearly what is shown. "
-            "For conceptual, educational, technical, or 'explain/how/why/deep' questions, provide a thorough, well-structured, deep explanation with clear ## headings, bullet points, concrete examples, and key takeaways. "
-            "Whenever the user asks for a diagram, flowchart, architecture, lifecycle, or visual step-by-step process, include a clean ```mermaid code block (e.g. flowchart TD with quoted node labels like A[\"Step 1\"]) to visualize it clearly. "
+            "For conceptual, educational, technical, or 'explain/how/why/deep' questions, explain in simple, easy-to-understand language with clear ## headings, **bold** key terms and important takeaway lines, bullet points, and real-world examples. "
+            "When using Markdown tables, keep every cell as short plain text (NEVER put HTML tags like <ul> or <li> inside table cells). "
+            "Whenever explaining a system, architecture, process, or when the user asks for a diagram/flowchart, include a clean ```mermaid code block (e.g. flowchart TD with quoted node labels like A[\"Step 1\"]) to visualize it clearly. "
         )
     ) + f"Current live date and time: {now_str}. Always use this exact live time/date when asked — never guess. Never use Arabic unless asked. {len_hint}"
     temp = max(0.1, min(1.0, temp_pct / 100.0))
@@ -893,7 +894,7 @@ async def api_images(request: Request):
     if not raw_q:
         return {"images": []}
     clean = _re.sub(
-        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english|diagram|chart|deep|detail|details)\b",
+        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english|diagram|chart|deep|detail|details|kya|hai|hain|hota|hoti|hote|kaise|kaam|karta|karti|karte|batao|bataye|samjhao|ke|bare|me|mein|aur|ka|ki|ko|se|par|pe|karo|wala|wali|wale)\b",
         " ",
         raw_q,
         flags=_re.I,
