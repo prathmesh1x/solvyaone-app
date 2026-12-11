@@ -1102,6 +1102,25 @@
     .wp-mini.m4 { background: radial-gradient(circle at 70% 30%, #fff, var(--c3) 40%, var(--ac)); }
     .wp-mini.m5 { border-radius: 9px; transform: rotate(45deg) scale(0.84); }
 
+
+    .mermaid-wrap {
+      margin: 10px 0; padding: 12px; border-radius: 16px; overflow-x: auto;
+      background: rgba(255,255,255,0.65); border: 1px solid rgba(15,23,42,0.08);
+    }
+    body.dark .mermaid-wrap { background: rgba(15,23,42,0.55); border-color: rgba(255,255,255,0.12); }
+    .mermaid-wrap svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    .ai-gen-card {
+      margin-top: 10px; border-radius: 18px; overflow: hidden; padding: 8px;
+      background: rgba(255,255,255,0.65); border: 1px solid rgba(15,23,42,0.08);
+    }
+    body.dark .ai-gen-card { background: rgba(15,23,42,0.55); border-color: rgba(255,255,255,0.12); }
+    .ai-gen-card img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 12px; display: block; }
+    .ai-gen-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 2px; font-size: 12px; color: var(--mut); }
+    .ai-gen-dl {
+      padding: 5px 12px; border-radius: 99px; border: 0; background: var(--ac); color: #fff;
+      font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+    }
+
     .follow-ups {
       display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px;
       animation: fadeSlideUp 0.3s cubic-bezier(.22,1,.36,1) both;
@@ -2835,6 +2854,7 @@
     }
 
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" defer></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute">
@@ -4294,10 +4314,27 @@
     const md = s => s.split("```").map((p, i) => {
       if (i % 2) {
         const n = p.indexOf("\n"), lang = n >= 0 ? p.slice(0, n).trim() : "", code = n >= 0 ? p.slice(n + 1) : p;
+        if (lang.toLowerCase() === "mermaid") {
+          return `<div class="mermaid-wrap glass"><pre class="mermaid">${esc(code.trim())}</pre></div>`;
+        }
         return `<div class="code"><div class="ch"><span>${esc(lang || "code")}</span><button class="cp" type="button">Copy</button></div><pre>${esc(code)}</pre></div>`;
       }
       return blk(p);
     }).join("");
+
+    async function renderMermaidBlocks(root) {
+      if (!root || !window.mermaid) return;
+      const nodes = [...root.querySelectorAll("pre.mermaid:not([data-processed])")];
+      if (!nodes.length) return;
+      try {
+        window.mermaid.initialize({
+          startOnLoad: false,
+          theme: document.body.classList.contains("dark") ? "dark" : "default",
+          securityLevel: "loose"
+        });
+        await window.mermaid.run({ nodes });
+      } catch (e) {}
+    }
 
     /* ============ HOME CHAT + DRAWER + CONTEXT MENU ============ */
     const homeMain = $("#homeMain"), inp = $("#in"), sendBtn = $("#sendBtn");
@@ -4752,34 +4789,37 @@
     function generateFollowUps(q, reply, chat, meta) {
       const asked = new Set((chat?.msgs || []).filter(m => m.r === "u").map(m => (m.t || "").toLowerCase().trim()));
       const cleanQ = (q || "this topic")
-        .replace(/^(how does|what are real-world examples of|what should i watch out for with|explain|tell me about)\s+/i, "")
+        .replace(/^(how does|what are real-world examples of|what should i watch out for with|explain|tell me about|show a diagram of|give a deep breakdown of)\s+/i, "")
         .replace(/\s*(work step by step\??|in detail\??|\?)+$/i, "")
         .trim() || "this topic";
-      const topic = cleanQ.slice(0, 32);
+      const topic = cleanQ.slice(0, 34);
       const candidates = [];
       if (meta.chartData) {
         const firstNum = meta.chartData.stats.find(s => s.type === "numeric");
         if (firstNum) {
           candidates.push(`What is the min and max of ${firstNum.name}?`);
           candidates.push(`Compare top rows in ${meta.chartData.name}`);
-          candidates.push(`Identify key trends and outliers in this dataset`);
         }
       }
       if (meta.hasDoc) {
-        candidates.push(`Summarize the key takeaways from ${meta.docName}`);
-        candidates.push(`Extract all action items or important figures`);
-        candidates.push(`Explain the main sections in simple terms`);
+        candidates.push(`Summarize key takeaways from ${meta.docName}`);
+        candidates.push(`Extract all important figures & action items`);
       }
       if (meta.searchOk) {
         candidates.push(`Compare the top sources on ${topic}`);
-        candidates.push(`What changed recently regarding ${topic}?`);
-        candidates.push(`Give a concise checklist based on these results`);
+        candidates.push(`What changed recently about ${topic}?`);
+      }
+      const headings = [...(reply || "").matchAll(/^#{1,3}\s+(.+)$/gm)].map(m => m[1].replace(/[*`]/g, "").trim()).filter(h => h.length > 3 && h.length < 40);
+      if (headings.length) {
+        candidates.push(`Explain "${headings[0]}" in deeper detail`);
+      }
+      if (!/diagram|flowchart/i.test(q || "")) {
+        candidates.push(`Show a diagram of ${topic}`);
       }
       candidates.push(
+        `Give real-world examples of ${topic}`,
         `How does ${topic} work step by step?`,
-        `Real-world examples of ${topic}`,
-        `Common mistakes to avoid with ${topic}`,
-        `Key takeaways for ${topic}`
+        `Common mistakes to avoid with ${topic}`
       );
       return candidates.filter(c => !asked.has(c.toLowerCase().trim())).slice(0, 3);
     }
@@ -4791,7 +4831,12 @@
         const b = document.createElement("button"); b.type = "button"; b.className = "fup-btn glass icon-tap";
         b.innerHTML = `<svg class="i"><use href="#spark"/></svg><span></span>`;
         b.querySelector("span").textContent = txt;
-        b.onclick = () => { tick(); ask(txt); };
+        b.onclick = () => {
+          if (busy) return;
+          tick();
+          w.remove();
+          ask(txt);
+        };
         w.append(b);
       });
       a.append(w);
@@ -4868,6 +4913,12 @@
           cw.append(lnk);
         });
         a.append(cw);
+      }
+      renderMermaidBlocks(a);
+      if (m.genImage && m.genImage.url) {
+        const gc = document.createElement("div"); gc.className = "ai-gen-card glass";
+        gc.innerHTML = `<img src="${esc(m.genImage.url)}" alt="${esc(m.genImage.prompt || "Generated Image")}"/><div class="ai-gen-bar"><span>Generated with SolvyaOne AI</span><a class="ai-gen-dl" href="${esc(m.genImage.url)}" download="solvyaone-image.png">Download</a></div>`;
+        a.append(gc);
       }
       if (m.foodCards && m.foodCards.length) {
         const fr = document.createElement("div"); fr.className = "ai-food-row";
@@ -4972,7 +5023,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, history: hist, username: uname, attachments: [] }),
+          body: JSON.stringify({ question: q, history: hist, username: uname, mode: tier, attachments: [] }),
           signal: ctl ? ctl.signal : undefined
         });
         const raw = await res.text();
@@ -5013,7 +5064,8 @@
       ctl = new AbortController(); const S = typer(body); curS = S;
 
       const memObj = retrieveContextualMemory(q || "", c);
-      const ctxMeta = { memObj, cites: [], images: [], foodCards: [], equation: null, quiz: null, chartData: null, hasDoc: false, docName: "", searchOk: false, searchNotice: "" };
+      homeMain.querySelectorAll(".follow-ups").forEach(el => el.remove());
+      const ctxMeta = { memObj, cites: [], images: [], genImage: null, foodCards: [], equation: null, quiz: null, chartData: null, hasDoc: false, docName: "", searchOk: false, searchNotice: "" };
       const qLower = (q || "").toLowerCase();
       if (/relativity|physics|einstein|energy|formula|math/i.test(qLower)) {
         ctxMeta.equation = { formula: "E = mc²", note: "Energy equals mass times the speed of light squared" };
@@ -5021,13 +5073,37 @@
       if (/explain|theory|learn|how|guide|deep|make/i.test(qLower) && tier !== "quick") {
         ctxMeta.quiz = { title: "Choose how deeply to explore:", opts: ["Beginner — Easy explanation", "Advanced — Technical breakdown", "Real-World Examples"] };
       }
-      const wantsImgs = q && q.length > 3 && !/^(hi|hello|hey|ok|thanks|hii|helo|bye)$/i.test(q.trim());
+      const isImgGen = /\b(generate|create|draw|make|banao|bana|banado)\b.*\b(image|photo|picture|pic|art|logo|wallpaper|poster|illustration)\b|^\/imagine\s+/i.test(q || "");
+      const wantsImgs = !isImgGen && q && q.length > 3 && !/^(hi|hello|hey|ok|thanks|hii|helo|bye)$/i.test(q.trim());
       const promptTxt = q || (c.msgs[c.msgs.length - 1] && c.msgs[c.msgs.length - 1].t) || "your attachment";
-      const [replyText, fetchedImgs] = await Promise.all([
-        buildReply(promptTxt, ctxMeta),
-        wantsImgs ? fetchTopicImages(q) : Promise.resolve([])
-      ]);
-      ctxMeta.images = fetchedImgs || [];
+      let replyText = "";
+      if (isImgGen) {
+        try {
+          const cleanPrompt = (q || "").replace(/^\/imagine\s+/i, "").trim();
+          const gr = await fetch("/api/generate-image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: cleanPrompt }),
+            signal: ctl ? ctl.signal : undefined
+          });
+          const gd = await gr.json().catch(() => ({}));
+          if (gr.ok && gd.url) {
+            ctxMeta.genImage = { url: gd.url, prompt: cleanPrompt };
+            replyText = `Here is your generated image for **${cleanPrompt}**:`;
+          } else {
+            replyText = gd.detail || "Could not generate image right now. Please try again.";
+          }
+        } catch (ge) {
+          replyText = (ge && ge.name === "AbortError") ? "Stopped." : "Image generation failed — please try again.";
+        }
+      } else {
+        const [rTxt, fetchedImgs] = await Promise.all([
+          buildReply(promptTxt, ctxMeta),
+          wantsImgs ? fetchTopicImages(q) : Promise.resolve([])
+        ]);
+        replyText = rTxt;
+        ctxMeta.images = fetchedImgs || [];
+      }
       if (ctl.signal.aborted) return;
       const t = body.firstChild; if (t && t.classList) { t.classList.add("out"); await sleep(90); }
       if (ctl.signal.aborted) return;
@@ -5052,6 +5128,7 @@
         mem: ctxMeta.memObj ? ctxMeta.memObj.used : [],
         cites: ctxMeta.cites || [],
         images: ctxMeta.images || [],
+        genImage: ctxMeta.genImage || null,
         foodCards: ctxMeta.foodCards || [],
         equation: ctxMeta.equation || null,
         quiz: ctxMeta.quiz || null,
