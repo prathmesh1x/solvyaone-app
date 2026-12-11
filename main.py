@@ -1190,16 +1190,36 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
         if not use_key:
             if errs is not None: errs.append("Google Gemini: No API key (add GEMINI_API_KEY on Render or paste key in Admin > Models > Edit)")
             return None
-        cand_models = []
-        for gm in ([model] if model else []) + ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
-            if gm and gm not in cand_models:
-                cand_models.append(gm)
-        gem_contents = [
-            {"role": ("model" if x["role"] == "assistant" else "user"), "parts": [{"text": x["content"][:3000]}]}
-            for x in msgs if x.get("role") != "system"
-        ] or [{"role": "user", "parts": [{"text": question[:3000]}]}]
+        global _GEM_CACHED_MODELS, _GEM_CACHED_AT
+        if "_GEM_CACHED_MODELS" not in globals():
+            _GEM_CACHED_MODELS, _GEM_CACHED_AT = None, 0.0
         async with httpx.AsyncClient(timeout=18.0) as client:
-            for gm in cand_models:
+            if not _GEM_CACHED_MODELS or (time.time() - _GEM_CACHED_AT > 600):
+                try:
+                    mr = await client.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={use_key}")
+                    if mr.status_code == 200:
+                        live_g = []
+                        for gm_obj in (mr.json().get("models") or []):
+                            if "generateContent" in (gm_obj.get("supportedGenerationMethods") or []):
+                                mname = (gm_obj.get("name") or "").replace("models/", "").strip()
+                                if mname and "embedding" not in mname.lower() and "tts" not in mname.lower():
+                                    live_g.append(mname)
+                        if live_g:
+                            # Prefer flash models first
+                            live_g.sort(key=lambda x: (0 if "flash" in x else 1, x))
+                            _GEM_CACHED_MODELS = live_g
+                            _GEM_CACHED_AT = time.time()
+                except Exception:
+                    pass
+            cand_models = []
+            for gm in ([model] if model else []) + (_GEM_CACHED_MODELS or []) + ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"]:
+                if gm and gm not in cand_models:
+                    cand_models.append(gm)
+            gem_contents = [
+                {"role": ("model" if x["role"] == "assistant" else "user"), "parts": [{"text": x["content"][:3000]}]}
+                for x in msgs if x.get("role") != "system"
+            ] or [{"role": "user", "parts": [{"text": question[:3000]}]}]
+            for gm in cand_models[:5]:
                 try:
                     r = await client.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={use_key}",
@@ -1216,8 +1236,8 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
                             txt = "".join(pt.get("text", "") for pt in cands[0].get("content", {}).get("parts", [])).strip()
                             if txt:
                                 return txt
-                    else:
-                        if errs is not None: errs.append(f"Google Gemini ({gm}) HTTP {r.status_code}")
+                    elif errs is not None:
+                        errs.append(f"Google Gemini ({gm}) HTTP {r.status_code}")
                 except Exception as ex:
                     if errs is not None: errs.append(f"Google Gemini ({gm}) err: {str(ex)[:60]}")
                     continue
@@ -1271,13 +1291,29 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
     if not use_key:
         if errs is not None: errs.append(f"{p.get('name')}: No API key configured")
         return None
-    try_models = [model]
-    if "groq" in name:
-        for gm in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
-            if gm not in try_models:
-                try_models.append(gm)
+    try_models = [model] if model else []
     async with httpx.AsyncClient(timeout=16.0) as client:
-        for mdl in try_models:
+        if "groq" in name:
+            global _GROQ_CACHED_MODELS, _GROQ_CACHED_AT
+            if "_GROQ_CACHED_MODELS" not in globals():
+                _GROQ_CACHED_MODELS, _GROQ_CACHED_AT = None, 0.0
+            if not _GROQ_CACHED_MODELS or (time.time() - _GROQ_CACHED_AT > 600):
+                try:
+                    mr = await client.get("https://api.groq.com/openai/v1/models", headers={"Authorization": f"Bearer {use_key}"})
+                    if mr.status_code == 200:
+                        live_ids = [
+                            x["id"] for x in (mr.json().get("data") or [])
+                            if x.get("id") and not any(bad in x["id"].lower() for bad in ("whisper", "tts", "guard", "safeguard", "orpheus", "embed", "allam"))
+                        ]
+                        if live_ids:
+                            _GROQ_CACHED_MODELS = live_ids
+                            _GROQ_CACHED_AT = time.time()
+                except Exception:
+                    pass
+            for gm in (_GROQ_CACHED_MODELS or []) + ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
+                if gm and gm not in try_models:
+                    try_models.append(gm)
+        for mdl in try_models[:5]:
             try:
                 r = await client.post(
                     base_url,
@@ -1294,6 +1330,67 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
                 if errs is not None: errs.append(f"{p.get('name')} err: {str(ex)[:60]}")
     return None
 
+
+
+@app.post("/api/billing/create-order")
+async def create_razorpay_order(request: Request):
+    body = await request.json()
+    amount = float(body.get("amount") or 0)
+    plan_id = (body.get("planId") or "pro").strip()
+    plan_name = (body.get("planName") or "Pro").strip()
+    email = (body.get("email") or "").strip()
+    if amount <= 0:
+        return {"ok": True, "free": True}
+    if not (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET):
+        raise HTTPException(400, "Razorpay keys (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on server.")
+    paise = int(round(amount * 100))
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.post(
+            "https://api.razorpay.com/v1/orders",
+            auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET),
+            json={
+                "amount": paise,
+                "currency": "INR",
+                "receipt": f"sv_{int(time.time())}",
+                "notes": {"planId": plan_id, "planName": plan_name, "email": email},
+            },
+        )
+        if r.status_code not in (200, 201):
+            raise HTTPException(502, f"Razorpay order failed ({r.status_code}): {r.text[:140]}")
+        od = r.json()
+        return {"ok": True, "orderId": od["id"], "amount": od["amount"], "currency": od.get("currency", "INR"), "keyId": RAZORPAY_KEY_ID}
+
+
+@app.post("/api/billing/verify-payment")
+async def verify_razorpay_payment(request: Request):
+    body = await request.json()
+    order_id = (body.get("razorpay_order_id") or "").strip()
+    payment_id = (body.get("razorpay_payment_id") or "").strip()
+    signature = (body.get("razorpay_signature") or "").strip()
+    plan_name = (body.get("planName") or "Pro").strip()
+    email = (body.get("email") or "").strip().lower()
+    username = (body.get("username") or "").strip()
+    if not (order_id and payment_id and signature):
+        raise HTTPException(400, "Missing Razorpay payment details.")
+    if not RAZORPAY_KEY_SECRET:
+        raise HTTPException(400, "Razorpay secret is not configured.")
+    expected = hmac.new(RAZORPAY_KEY_SECRET.encode(), f"{order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(400, "Payment signature verification failed.")
+    st = await _load_state()
+    uplans = dict(st.get("user_plans") or {})
+    uquotas = dict(st.get("user_quotas") or {})
+    if username:
+        uplans[username] = plan_name
+    if email:
+        q_info = dict(uquotas.get(email) or {})
+        q_info["plan"] = plan_name
+        q_info["usedDaily"] = 0
+        uquotas[email] = q_info
+    st["user_plans"] = uplans
+    st["user_quotas"] = uquotas
+    await _save_state(st)
+    return {"ok": True, "verified": True, "planName": plan_name, "paymentId": payment_id}
 
 @app.get("/api/admin/console")
 async def get_admin_console():
