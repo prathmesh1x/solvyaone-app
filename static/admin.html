@@ -1633,11 +1633,7 @@
         { id: "free", name: "Free", desc: "For everyone", monthly: 0, yearly: 0, currency: "INR", popular: false, active: true, msgsPerDay: 50, tokensPerMo: "100K", imagesPerMo: 10, features: ["Basic AI Access", "Limited Usage", "Standard Support"] },
         { id: "pro", name: "Pro", desc: "For Power Users", monthly: 0, yearly: 0, currency: "INR", popular: true, active: true, msgsPerDay: 9999, tokensPerMo: "5M", imagesPerMo: 1000, features: ["Unlimited AI Chat", "All 5 AI Workspaces", "Priority Support"] }
       ],
-      imageProviders: [
-        { id: "imagen", name: "Google Imagen 3", active: true },
-        { id: "dalle", name: "OpenAI DALL-E 3", active: true },
-        { id: "stability", name: "Stability AI SDXL", active: true }
-      ],
+      imageProviders: [],
       imageCount: 0,
       imageLimitPerMonth: 1000,
       notifications: [],
@@ -2126,18 +2122,18 @@
               <span class="card-title">Provider Settings</span>
               <button class="btn-ghost" style="padding:4px 10px;font-size:11px" type="button" onclick="openAddImgProviderModal(event)"><svg class="i" style="width:13px;height:13px"><use href="#ico-plus"/></svg><span>Add Provider</span></button>
             </div>
-            ${ADMIN_STATE.imageProviders.map(ip => `
+            ${ADMIN_STATE.imageProviders.length ? ADMIN_STATE.imageProviders.map(ip => `
               <div class="list-row">
                 <div style="min-width:0;flex:1">
                   <div style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ip.name)}</div>
                   ${ip.model ? `<div style="font-size:10.5px;color:var(--mut)">${esc(ip.model)}</div>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-                  ${ip.custom ? `<button class="btn-ghost" style="padding:3px 7px;font-size:10.5px;color:#ef4444" type="button" onclick="removeImgProvider('${ip.id}',event)">Del</button>` : ''}
+                  <button class="btn-ghost" style="padding:3px 7px;font-size:10.5px;color:#ef4444" type="button" onclick="removeImgProvider('${ip.id}',event)">Del</button>
                   <div class="sw${ip.active?" on":""}" onclick="toggleImgProvider('${ip.id}',event)"></div>
                 </div>
               </div>
-            `).join("")}
+            `).join("") : `<div style="padding:14px 4px;font-size:12.5px;color:var(--mut);text-align:center">No image provider added yet. Tap <b>Add Provider</b> to connect Gemini, OpenAI, Cloudflare, or HuggingFace.</div>`}
           </div>
           <div class="card-box glass anim-card" style="--stagger:120ms">
             <div class="card-head"><span class="card-title">Monthly Limit / User</span></div>
@@ -2425,7 +2421,8 @@
           fallbackModel: ADMIN_STATE.fallbackModel,
           features: ADMIN_STATE.features,
           plans: ADMIN_STATE.plans,
-          featureConfigs: ADMIN_STATE.featureConfigs
+          featureConfigs: ADMIN_STATE.featureConfigs,
+          imageProviders: ADMIN_STATE.imageProviders
         })
       }).catch(() => {});
       if (ADMIN_STATE.appConfig && ADMIN_STATE.appConfig.backendUrl) {
