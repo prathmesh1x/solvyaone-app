@@ -852,7 +852,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                         headers={"User-Agent": "Mozilla/5.0 (compatible; SolvyaOne/2.0)"},
                         json={
                             "systemInstruction": {"parts": [{"text": sys_msg}]},
-                            "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
+                            "contents": [{"role": ("model" if x["role"] == "assistant" else "user"), "parts": [{"text": x["content"][:3000]}]} for x in msgs if x.get("role") != "system"] or [{"role": "user", "parts": [{"text": question[:3000]}]}],
                             "generationConfig": {"temperature": temp, "maxOutputTokens": 1800},
                         },
                     )
@@ -971,60 +971,166 @@ async def api_generate_image(request: Request):
     if _has_abuse(prompt):
         raise HTTPException(400, "Inappropriate prompt is not allowed.")
 
-    # 1. Cloudflare Workers AI if configured
-    if CF_ACCOUNT_ID and CF_API_TOKEN:
-        try:
-            import base64
-            async with httpx.AsyncClient(timeout=25.0) as client:
-                r = await client.post(
-                    f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell",
-                    headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
-                    json={"prompt": prompt[:500]},
-                )
-                if r.status_code == 200:
-                    ct = r.headers.get("content-type", "")
-                    if "application/json" in ct:
-                        b64 = (r.json().get("result") or {}).get("image")
-                        if b64:
-                            return {"ok": True, "url": f"data:image/png;base64,{b64}", "prompt": prompt}
-                    else:
-                        b64 = base64.b64encode(r.content).decode()
-                        return {"ok": True, "url": f"data:image/png;base64,{b64}", "prompt": prompt}
-        except Exception:
-            pass
-
-    # 2. Google Gemini Image Generation if GEMINI_API_KEY is configured
-    if GEMINI_API_KEY:
-        try:
-            async with httpx.AsyncClient(timeout=25.0) as client:
-                gr = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}",
-                    json={"instances": [{"prompt": prompt[:500]}], "parameters": {"sampleCount": 1}},
-                )
-                if gr.status_code == 200:
-                    preds = gr.json().get("predictions") or []
-                    if preds and preds[0].get("bytesBase64Encoded"):
-                        mime = preds[0].get("mimeType") or "image/png"
-                        return {"ok": True, "url": f"data:{mime};base64,{preds[0]['bytesBase64Encoded']}", "prompt": prompt}
-        except Exception:
-            pass
-
-    # 3. Pollinations AI (free, no key needed) fetched via backend so mobile never hits CORS
     import base64
     from urllib.parse import quote
-    for model_name in ("flux", "turbo"):
-        try:
-            p_url = f"https://image.pollinations.ai/prompt/{quote(prompt[:400])}?width=768&height=768&nologo=true&model={model_name}&seed={secrets.randbelow(999999)}"
-            async with httpx.AsyncClient(timeout=28.0, follow_redirects=True) as client:
-                r = await client.get(p_url, headers={"User-Agent": "Mozilla/5.0 SolvyaOne/2.0"})
-                if r.status_code == 200 and len(r.content) > 2000 and "image" in (r.headers.get("content-type") or "").lower():
-                    ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0]
+
+    st = await _load_state()
+    ac = st.get("admin_console") or {}
+    img_provs = ac.get("imageProviders") if isinstance(ac.get("imageProviders"), list) else []
+
+    async def _try_cloudflare(key_override: str = "", model_override: str = ""):
+        tk = (key_override or CF_API_TOKEN or "").strip()
+        if not (CF_ACCOUNT_ID and tk):
+            return None
+        mdl = (model_override or "@cf/black-forest-labs/flux-1-schnell").strip()
+        async with httpx.AsyncClient(timeout=28.0) as client:
+            r = await client.post(
+                f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{mdl}",
+                headers={"Authorization": f"Bearer {tk}"},
+                json={"prompt": prompt[:500]},
+            )
+            if r.status_code == 200:
+                ct = r.headers.get("content-type", "")
+                if "application/json" in ct:
+                    b64 = (r.json().get("result") or {}).get("image")
+                    if b64:
+                        return f"data:image/png;base64,{b64}"
+                elif len(r.content) > 1000:
                     b64 = base64.b64encode(r.content).decode()
-                    return {"ok": True, "url": f"data:{ct};base64,{b64}", "prompt": prompt}
+                    return f"data:image/png;base64,{b64}"
+        return None
+
+    async def _try_gemini_img(key_override: str = "", model_override: str = ""):
+        gk = (key_override or GEMINI_API_KEY or "").strip()
+        if not gk:
+            return None
+        async with httpx.AsyncClient(timeout=28.0) as client:
+            # Try Gemini native image generation models (works on standard Gemini API keys)
+            for gm in ([model_override] if model_override else []) + ["gemini-2.0-flash-exp-image-generation", "gemini-2.5-flash-image"]:
+                if not gm:
+                    continue
+                try:
+                    gr = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={gk}",
+                        json={
+                            "contents": [{"parts": [{"text": f"Generate an image: {prompt[:450]}"}]}],
+                            "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+                        },
+                    )
+                    if gr.status_code == 200:
+                        for cand in (gr.json().get("candidates") or []):
+                            for pt in (cand.get("content", {}).get("parts") or []):
+                                idata = pt.get("inlineData") or pt.get("inline_data")
+                                if idata and idata.get("data"):
+                                    mime = idata.get("mimeType") or idata.get("mime_type") or "image/png"
+                                    return f"data:{mime};base64,{idata['data']}"
+                except Exception:
+                    continue
+            # Fallback to Imagen 3 predict
+            try:
+                ir = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={gk}",
+                    json={"instances": [{"prompt": prompt[:500]}], "parameters": {"sampleCount": 1}},
+                )
+                if ir.status_code == 200:
+                    preds = ir.json().get("predictions") or []
+                    if preds and preds[0].get("bytesBase64Encoded"):
+                        mime = preds[0].get("mimeType") or "image/png"
+                        return f"data:{mime};base64,{preds[0]['bytesBase64Encoded']}"
+            except Exception:
+                pass
+        return None
+
+    async def _try_openai_img(key_override: str = "", model_override: str = ""):
+        ok_key = (key_override or "").strip()
+        if not ok_key:
+            return None
+        mdl = (model_override or "dall-e-3").strip()
+        async with httpx.AsyncClient(timeout=35.0) as client:
+            r = await client.post(
+                "https://api.openai.com/v1/images/generations",
+                headers={"Authorization": f"Bearer {ok_key}", "Content-Type": "application/json"},
+                json={"model": mdl, "prompt": prompt[:900], "n": 1, "size": "1024x1024", "response_format": "b64_json"},
+            )
+            if r.status_code == 200:
+                arr = r.json().get("data") or []
+                if arr and arr[0].get("b64_json"):
+                    return f"data:image/png;base64,{arr[0]['b64_json']}"
+                if arr and arr[0].get("url"):
+                    return arr[0]["url"]
+        return None
+
+    async def _try_hf_img(key_override: str = "", model_override: str = ""):
+        hk = (key_override or "").strip()
+        if not hk:
+            return None
+        mdl = (model_override or "black-forest-labs/FLUX.1-schnell").strip()
+        async with httpx.AsyncClient(timeout=35.0) as client:
+            r = await client.post(
+                f"https://api-inference.huggingface.co/models/{mdl}",
+                headers={"Authorization": f"Bearer {hk}"},
+                json={"inputs": prompt[:500]},
+            )
+            if r.status_code == 200 and len(r.content) > 1000 and "image" in (r.headers.get("content-type") or "").lower():
+                ct = (r.headers.get("content-type") or "image/png").split(";")[0]
+                return f"data:{ct};base64,{base64.b64encode(r.content).decode()}"
+        return None
+
+    async def _try_pollinations(model_override: str = ""):
+        for mdl in ([model_override] if model_override else []) + ["flux", "turbo"]:
+            for base_u in (
+                f"https://image.pollinations.ai/prompt/{quote(prompt[:400])}?width=768&height=768&nologo=true&model={mdl}&seed={secrets.randbelow(999999)}",
+                f"https://gen.pollinations.ai/image/{quote(prompt[:400])}?width=768&height=768&nologo=true&model={mdl}&seed={secrets.randbelow(999999)}",
+            ):
+                try:
+                    async with httpx.AsyncClient(timeout=26.0, follow_redirects=True) as client:
+                        r = await client.get(base_u, headers={"User-Agent": "Mozilla/5.0 SolvyaOne/2.0"})
+                        if r.status_code == 200 and len(r.content) > 2000 and "image" in (r.headers.get("content-type") or "").lower():
+                            ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0]
+                            return f"data:{ct};base64,{base64.b64encode(r.content).decode()}"
+                except Exception:
+                    continue
+        return None
+
+    # If Admin configured image providers, strictly follow Admin enabled list
+    if len(img_provs) > 0:
+        active_ips = [p for p in img_provs if p.get("active")]
+        if not active_ips:
+            raise HTTPException(503, "All image providers are disabled by Admin. Enable one in Admin > Images.")
+        for ip in active_ips:
+            nm = (ip.get("name") or "").lower()
+            mdl = (ip.get("model") or "").strip()
+            key = (ip.get("apiKey") or "").strip()
+            url = None
+            try:
+                if "openai" in nm or "dall" in nm or "gpt" in nm:
+                    url = await _try_openai_img(key, mdl)
+                elif "gemini" in nm or "google" in nm or "imagen" in nm:
+                    url = await _try_gemini_img(key, mdl)
+                elif "cloudflare" in nm or "cf" in nm or "flux" in nm:
+                    url = await _try_cloudflare(key, mdl)
+                elif "hugging" in nm or "hf" in nm:
+                    url = await _try_hf_img(key, mdl)
+                elif "pollinations" in nm:
+                    url = await _try_pollinations(mdl)
+                else:
+                    url = await _try_openai_img(key, mdl) or await _try_hf_img(key, mdl) or await _try_gemini_img(key, mdl)
+            except Exception:
+                url = None
+            if url:
+                return {"ok": True, "url": url, "prompt": prompt}
+        raise HTTPException(502, "Admin-configured image provider(s) failed. Please verify the API key/model in Admin > Images.")
+
+    # Default chain when no custom Admin image providers are added yet
+    for fn in (_try_cloudflare, _try_gemini_img, _try_pollinations):
+        try:
+            url = await fn()
+            if url:
+                return {"ok": True, "url": url, "prompt": prompt}
         except Exception:
             continue
 
-    raise HTTPException(502, "Image generation server is busy right now. Please try again in a moment.")
+    raise HTTPException(502, "Image generation failed — please add an Image Provider API key (Gemini, OpenAI, Cloudflare, or HuggingFace) in Admin > Images.")
 
 
 def _default_admin_providers() -> List[Dict[str, Any]]:
@@ -1183,6 +1289,7 @@ async def get_admin_console():
         "fallbackModel": ac.get("fallbackModel") or "m2",
         "features": ac.get("features") or {},
         "plans": ac.get("plans") or [],
+        "imageProviders": ac.get("imageProviders") if isinstance(ac.get("imageProviders"), list) else [],
         "metrics": {
             "requests": int(metrics.get("requests") or 0),
             "cost": round(float(metrics.get("cost") or 0.0), 2),
@@ -1196,7 +1303,7 @@ async def save_admin_console(request: Request):
     body = await request.json()
     st = await _load_state()
     ac = dict(st.get("admin_console") or {})
-    for k in ("providers", "defaultModel", "fallbackModel", "features", "plans", "featureConfigs"):
+    for k in ("providers", "defaultModel", "fallbackModel", "features", "plans", "featureConfigs", "imageProviders"):
         if k in body:
             ac[k] = body[k]
     st["admin_console"] = ac
@@ -1234,6 +1341,37 @@ async def get_user_usage(email: str = ""):
     return {"ok": True, "usage": q_info}
 
 
+
+async def _lookup_live_fact(question: str) -> str:
+    q = (question or "").strip()
+    if not q or len(q) > 220:
+        return ""
+    low = q.lower()
+    # 1. Indian PIN code / Postal code lookup via official api.postalpincode.in
+    if _re.search(r"\b(pin\s*code|pincode|postal\s*code|zip\s*code)\b", low):
+        place = _re.sub(
+            r"\b(muje|mujhe|me|mere|ko|ka|ki|ke|na|please|plz|pls|what|is|the|of|tell|give|find|search|show|for|about|batao|batado|btado|bataiye|chahiye|chaiye|chahie|pin|code|pincode|postal|zip|number|india|maharashtra|district|city|town|village|area)\b",
+            " ",
+            q,
+            flags=_re.I,
+        )
+        place = " ".join(_re.findall(r"[a-zA-Z0-9]+", place)).strip()
+        if place:
+            try:
+                from urllib.parse import quote
+                async with httpx.AsyncClient(timeout=4.5) as client:
+                    pr = await client.get(f"https://api.postalpincode.in/postoffice/{quote(place)}")
+                    if pr.status_code == 200:
+                        arr = pr.json()
+                        if isinstance(arr, list) and arr and arr[0].get("Status") == "Success":
+                            offices = (arr[0].get("PostOffice") or [])[:5]
+                            if offices:
+                                lines = [f"- {o.get('Name')} ({o.get('District')}, {o.get('State')}): PIN {o.get('PINCode')}" for o in offices]
+                                return "VERIFIED OFFICIAL INDIA POST DATA:\n" + "\n".join(lines)
+            except Exception:
+                pass
+    return ""
+
 @app.post("/api/chat")
 async def chat_api(req: ChatReq):
     if _has_abuse(req.question):
@@ -1253,23 +1391,35 @@ async def chat_api(req: ChatReq):
             p = next((x for x in provs if x["id"] == pid), None)
             if p and p not in ordered and p.get("active") and p.get("name"):
                 ordered.append(p)
+        if not ordered:
+            raise HTTPException(503, "All AI model providers are currently disabled by Admin. Please enable at least one provider in Admin Console.")
+        live_fact = await _lookup_live_fact(req.question)
+        effective_q = f"{live_fact}\n\nUser Question: {req.question}" if live_fact else req.question
         ans = None
-        if ordered and not (req.attachments or []):
+        if not (req.attachments or []):
             now_ist_dt = datetime.now(timezone(timedelta(hours=5, minutes=30)))
             now_s = now_ist_dt.strftime("%I:%M %p, %d %B %Y (IST)")
-            sys_m = f"You are SOLVYAONE AI. Reply clearly in simple language with ## headings, **bold** key points, clean Markdown tables, and ```mermaid diagrams when helpful. Current live time: {now_s}."
-            m_list = [{"role": "system", "content": sys_m}, {"role": "user", "content": req.question[:2000]}]
+            sys_m = f"You are SOLVYAONE AI. Answer the user's exact question directly, accurately, and concisely in the user's language (English, Hindi, or Hinglish). Never guess PIN codes, numbers, or facts—if VERIFIED OFFICIAL INDIA POST DATA or search snippets are provided, use those exact values. Current live time: {now_s}."
+            m_list = [{"role": "system", "content": sys_m}]
+            for h in (req.history or [])[-6:]:
+                role = "assistant" if h.get("r") == "a" else "user"
+                txt = (h.get("t") or "").strip()
+                if txt:
+                    m_list.append({"role": role, "content": txt[:1200]})
+            m_list.append({"role": "user", "content": effective_q[:3000]})
             for p in ordered:
                 try:
-                    res_txt = await _call_custom_provider(p, m_list, sys_m, req.question, max(0.1, min(1.0, temp_pct / 100.0)))
+                    res_txt = await _call_custom_provider(p, m_list, sys_m, effective_q, max(0.1, min(1.0, temp_pct / 100.0)))
                     if res_txt:
                         ans = res_txt
                         used_pid = p["id"]
                         break
                 except Exception:
                     continue
+        else:
+            ans = await _call_ai(effective_q, req.history, temp_pct, ai_cfg, req.attachments)
         if not ans:
-            ans = await _call_ai(req.question, req.history, temp_pct, ai_cfg, req.attachments)
+            raise HTTPException(503, "Enabled AI providers could not respond right now. Please check API keys or try again.")
         try:
             metrics = dict(st.get("ai_metrics") or {"requests": 0, "cost": 0.0, "by_provider": {}})
             metrics["requests"] = int(metrics.get("requests") or 0) + 1
