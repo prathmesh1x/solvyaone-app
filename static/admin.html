@@ -835,7 +835,10 @@
         <button type="button" onclick="manualIntroPage(1)"></button>
         <button type="button" onclick="manualIntroPage(2)"></button>
       </div>
-      <button class="cta" type="button" onclick="handleIntroCta(event)" id="introCta"><span>Enter</span><svg class="i"><use href="#ico-arrow"/></svg></button>
+      <div style="display:flex;align-items:center;gap:10px;width:100%">
+        <button class="btn-ghost" type="button" onclick="skipIntroToLogin(event)" style="flex:0 0 auto;padding:12px 16px;font-size:13px">Skip for now</button>
+        <button class="cta" type="button" onclick="handleIntroCta(event)" id="introCta" style="flex:1"><span>Enter</span><svg class="i"><use href="#ico-arrow"/></svg></button>
+      </div>
     </section>
 
     <!-- SCREEN 2: 3-TIER LIQUID GLASS ADMIN LOGIN -->
@@ -1152,6 +1155,12 @@
       seqTimers.push(setTimeout(() => { goIntroPage(1); ["vc0","vc1","vc2","vc3"].forEach((id, k) => seqTimers.push(setTimeout(() => { const el = $("#" + id); if (el) { el.classList.add("lit"); sfx(520 + k * 90, 0.08, "sine", 0.18); sparksEl(el, 7); } }, 260 + k * 340))); }, 2050));
       seqTimers.push(setTimeout(() => { goIntroPage(2); sparksEl($(".prism-wrap"), 12); ["sr0","sr1","sr2"].forEach((id, k) => seqTimers.push(setTimeout(() => { const el = $("#" + id); if (el) { el.classList.add("lit"); sfx(580 + k * 100, 0.08, "triangle", 0.18); sparksEl(el, 6); } }, 240 + k * 320))); }, 3950));
       seqTimers.push(setTimeout(() => { clearSeq(); sfxUnlock(); goScreen("loginScreen"); }, 5450));
+    }
+    function skipIntroToLogin(ev) {
+      if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 10);
+      sfx(620, 0.08, "sine", 0.16);
+      saveFlag("sv_adm_intro_seen", true);
+      goScreen("loginScreen");
     }
     function handleIntroCta(ev) {
       if (isEntering) return;
@@ -2799,8 +2808,20 @@
           });
         }
         try { localStorage.setItem(ADMIN_DRAFT_KEY, JSON.stringify(ADMIN_STATE)); } catch (e) {}
-        if (typeof curModule === "number" && (curModule === 0 || curModule === 1 || curModule === 2 || curModule === 5)) {
+        if (force && typeof curModule === "number") {
           renderModule(curModule);
+        } else if (curId === "adminConsole" && curModule === 0) {
+          const tU = ADMIN_STATE.users.length;
+          const aU = ADMIN_STATE.users.filter(u => u.status === "active").length;
+          const pU = ADMIN_STATE.users.filter(u => u.plan === "Pro").length;
+          const tR = Math.max(ADMIN_STATE.analytics?.totalRequests || 0, ADMIN_STATE.users.reduce((s, u) => s + (u.requests || 0), 0));
+          const tC = Math.max(ADMIN_STATE.analytics?.totalApiCost || 0, ADMIN_STATE.providers.reduce((s, x) => s + (x.cost || 0), 0));
+          if ($("#kpiSubTxt")) $("#kpiSubTxt").textContent = `Live central control across ${tU} managed accounts`;
+          if ($("#kpiUsers")) $("#kpiUsers").textContent = String(tU);
+          if ($("#kpiActive")) $("#kpiActive").textContent = String(aU);
+          if ($("#kpiReq")) $("#kpiReq").textContent = Number(tR).toLocaleString();
+          if ($("#kpiPro")) $("#kpiPro").textContent = String(pU);
+          if ($("#kpiCost")) $("#kpiCost").textContent = "₹" + (tC >= 1000 ? (tC/1000).toFixed(1) + "K" : Number(tC).toFixed(0));
         }
       } catch (e) {}
     }
