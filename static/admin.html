@@ -2335,9 +2335,17 @@
       sfx(580); renderModule(0);
     }
     function toggleProvider(id, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 7);
       const p = ADMIN_STATE.providers.find(x => x.id === id);
-      if (p) { p.active = !p.active; sfxToggle(p.active); saveAdminState(); renderModule(2); toast(`${p.name}: ${p.active?'Enabled':'Disabled'}`); }
+      if (p) {
+        p.active = !p.active;
+        sfxToggle(p.active);
+        const swEl = ev && ev.currentTarget && ev.currentTarget.classList ? ev.currentTarget : null;
+        if (swEl) swEl.classList.toggle("on", !!p.active);
+        saveAdminState();
+        toast(`${p.name}: ${p.active ? "Enabled" : "Disabled"} (tap Publish to apply live)`);
+      }
     }
     function toggleFeature(k, ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -2435,9 +2443,17 @@
       toast("Published Live to Main Site!");
     }
     function toggleImgProvider(id, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 7);
       const ip = ADMIN_STATE.imageProviders.find(x => x.id === id);
-      if (ip) { ip.active = !ip.active; sfxToggle(ip.active); saveAdminState(); renderModule(7); }
+      if (ip) {
+        ip.active = !ip.active;
+        sfxToggle(ip.active);
+        const swEl = ev && ev.currentTarget && ev.currentTarget.classList ? ev.currentTarget : null;
+        if (swEl) swEl.classList.toggle("on", !!ip.active);
+        saveAdminState();
+        toast(`${ip.name}: ${ip.active ? "Enabled" : "Disabled"}`);
+      }
     }
     function deleteNotif(id, ev) {
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 6);
