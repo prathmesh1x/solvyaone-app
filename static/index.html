@@ -818,8 +818,43 @@
     .vc-lg { width: 64px; height: 64px; border-radius: 50%; border: 0; color: #fff; display: grid; place-items: center; cursor: pointer; background: linear-gradient(135deg, var(--ac), #7c3aed); box-shadow: 0 14px 30px color-mix(in srgb, var(--ac) 40%, transparent); }
 
     /* ============ PROFILE & SETTINGS ============ */
-    .prof-head { text-align: center; margin: 10px 0 14px; }
-    .prof-ava { width: 78px; height: 78px; margin: 0 auto 10px; border-radius: 50%; overflow: hidden; border: 3px solid rgba(255, 255, 255, 0.92); box-shadow: 0 14px 30px color-mix(in srgb, var(--ac) 28%, transparent); }
+    .prof-head {
+      position: relative; text-align: center; margin: 8px 0 16px;
+      padding: 24px 14px 18px; border-radius: 24px; overflow: hidden;
+    }
+    .prof-cover-bg {
+      position: absolute; inset: 0; z-index: 0;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    .prof-cover-scrim {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.72) 100%);
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    .prof-head.has-cover .prof-cover-bg,
+    .prof-head.has-cover .prof-cover-scrim { opacity: 1; }
+    .prof-head.has-cover .prof-name { color: #ffffff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+    .prof-head.has-cover .prof-handle { color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
+    .prof-head > *:not(.prof-cover-bg):not(.prof-cover-scrim) { position: relative; z-index: 2; }
+    .prof-cover-tools {
+      position: absolute !important; top: 10px; right: 10px; z-index: 3 !important;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .prof-cover-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.55); cursor: pointer;
+      background: rgba(255, 255, 255, 0.78); color: #0f172a;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+    body.dark .prof-cover-btn {
+      background: rgba(15, 23, 42, 0.72); color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .prof-cover-btn svg { width: 13px; height: 13px; }
+    .prof-ava { width: 78px; height: 78px; margin: 14px auto 10px; border-radius: 50%; overflow: hidden; border: 3px solid rgba(255, 255, 255, 0.92); box-shadow: 0 14px 30px color-mix(in srgb, var(--ac) 28%, transparent); }
     .ava-picker { display: flex; justify-content: center; gap: 10px; margin: 10px 0 4px; }
     .ava-opt { width: 38px; height: 38px; border-radius: 50%; padding: 0; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.85); cursor: pointer; transition: transform 0.22s ease, box-shadow 0.22s ease; }
     .ava-opt.on { transform: scale(1.18); box-shadow: 0 0 0 2.5px var(--ac); }
@@ -3529,20 +3564,20 @@
       </div>
       <div class="voice-orb-wrap">
         <canvas id="voiceCanvas" class="voice-canvas" width="392" height="392"></canvas>
-        <div class="voice-core"></div>
+        <div class="voice-core" id="voiceCoreOrb"></div>
       </div>
-      <div class="voice-status" id="voiceStatus">Listening...</div>
+      <div class="voice-status" id="voiceStatus">Tap mic to speak</div>
       <div class="voice-prompt" id="voicePrompt">How can I help?</div>
-      <div class="voice-answer glass" id="voiceAnswer">Tap a chip below or the mic to talk in real time.</div>
-      <div class="voice-chips">
-        <button class="pchip glass icon-tap" type="button" onclick="voiceFollowup('Go deeper', 'Here is more depth: start with your primary backdrop, pair a frosted glass card layer, and reserve one high-contrast accent for actions.')">Go deeper</button>
-        <button class="pchip glass icon-tap" type="button" onclick="voiceFollowup('Example', 'Example palette: Glacier Ice #EEF4FA, Soft Sky #B4D4EF, Slate Ink #0F172A, and Cobalt #2563EB.')">Example</button>
-        <button class="pchip glass icon-tap" type="button" onclick="voiceFollowup('Shorter', 'Short version: pick one soft base, one translucent glass layer, and one crisp accent.')">Shorter</button>
+      <div class="voice-answer glass" id="voiceAnswer" style="max-height:170px;overflow-y:auto">Tap the mic below and ask anything. Long answers open automatically in Main Chat.</div>
+      <div class="voice-chips" id="voiceChips">
+        <button class="pchip glass icon-tap" type="button" onclick="startVoiceListening()">Speak Again</button>
+        <button class="pchip glass icon-tap" id="voiceOpenChatBtn" type="button" onclick="transferVoiceToMainChat()" style="display:none">Open in Chat</button>
+        <button class="pchip glass icon-tap" type="button" onclick="voiceAskQuick('Give a shorter summary of your last answer')">Shorter</button>
       </div>
       <div class="voice-controls">
-        <button class="vc-sm glass icon-tap" type="button" onclick="animateIcon(this); voiceFollowup('New topic', 'Listening for your next question...')"><svg class="i"><use href="#plus"/></svg></button>
-        <button class="vc-lg icon-tap" type="button" onclick="animateIcon(this); voiceFollowup('Listening...', 'Try this calm modern set: Glacier Ice #EEF4FA, Sky Mist #B4D4EF, and Cobalt #2563EB.')"><svg class="i" style="width:24px;height:24px"><use href="#mic"/></svg></button>
-        <button class="vc-sm glass icon-tap" type="button" onclick="animateIcon(this); closeVoiceMode()"><svg class="i"><use href="#stop"/></svg></button>
+        <button class="vc-sm glass icon-tap" type="button" onclick="animateIcon(this); resetVoiceSession()" aria-label="New topic"><svg class="i"><use href="#plus"/></svg></button>
+        <button class="vc-lg icon-tap" id="voiceMicBtn" type="button" onclick="animateIcon(this); toggleVoiceListening()" aria-label="Microphone"><svg class="i" style="width:24px;height:24px"><use href="#mic"/></svg></button>
+        <button class="vc-sm glass icon-tap" type="button" onclick="animateIcon(this); stopVoiceAudioAndClose()" aria-label="Stop"><svg class="i"><use href="#stop"/></svg></button>
       </div>
     </section>
 
@@ -3559,6 +3594,15 @@
         <!-- MAIN PROFILE VIEW -->
         <div class="prof-view active" id="profMainView">
           <div class="prof-head prof-anim" id="profHeaderParallax">
+            <div class="prof-cover-bg" id="profCoverBg"></div>
+            <div class="prof-cover-scrim"></div>
+            <div class="prof-cover-tools">
+              <button class="prof-cover-btn icon-tap" type="button" onclick="triggerProfCoverPick()" title="Upload Full HD Cover">
+                <svg class="i"><use href="#img-ico"/></svg><span>Cover</span>
+              </button>
+              <button class="prof-cover-btn icon-tap" id="profCoverClearBtn" type="button" onclick="clearProfCover()" style="display:none" title="Remove Cover">✕</button>
+            </div>
+            <input type="file" id="profCoverFile" accept="image/*" style="display:none" onchange="handleProfCoverUpload(event)">
             <div class="prof-ava js-user-ava"></div>
             <h2 class="prof-name" id="profDisplayName">Aarav Sharma</h2>
             <p class="prof-handle" id="profUsername">@aarav</p>
@@ -3893,17 +3937,17 @@
       </div>
       <div class="sec-lbl" style="margin-top:14px">Voice mode</div>
       <div class="voice-cards" id="voiceCards">
-        <div class="vcard glass on" onclick="selectVoiceCard(this, 'Calm', 523)">
+        <div class="vcard glass on" data-voice="Aria" data-gender="female" onclick="selectVoiceCard(this, 'Aria', 'female', 587)">
           <div class="vcard-orb"></div>
-          <span style="font-weight:600">Calm · शांत</span>
+          <span style="font-weight:600">Aria · Female</span>
         </div>
-        <div class="vcard glass" onclick="selectVoiceCard(this, 'Bright', 659)">
-          <div class="vcard-orb" style="filter:hue-rotate(35deg)"></div>
-          <span style="font-weight:600">Bright · उज्ज्वल</span>
+        <div class="vcard glass" data-voice="Nova" data-gender="female" onclick="selectVoiceCard(this, 'Nova', 'female', 659)">
+          <div class="vcard-orb" style="filter:hue-rotate(38deg)"></div>
+          <span style="font-weight:600">Nova · Female</span>
         </div>
-        <div class="vcard glass" onclick="selectVoiceCard(this, 'Warm', 440)">
-          <div class="vcard-orb" style="filter:hue-rotate(-30deg)"></div>
-          <span style="font-weight:600">Warm · सौम्य</span>
+        <div class="vcard glass" data-voice="Atlas" data-gender="male" onclick="selectVoiceCard(this, 'Atlas', 'male', 330)">
+          <div class="vcard-orb" style="filter:hue-rotate(-35deg)"></div>
+          <span style="font-weight:600">Atlas · Male</span>
         </div>
       </div>
       <div class="set-card glass" style="margin-top:8px">
@@ -5385,23 +5429,279 @@
       }
     };
 
+    
+    /* ============ PROFILE FULL HD COVER ============ */
+    const PROF_COVER_KEY = "sv_profile_cover_v1";
+    function applyProfCover(dataUrl) {
+      const hdr = $("#profHeaderParallax"), bg = $("#profCoverBg"), clr = $("#profCoverClearBtn");
+      if (!hdr || !bg) return;
+      if (dataUrl) {
+        bg.style.backgroundImage = `url("${dataUrl}")`;
+        hdr.classList.add("has-cover");
+        if (clr) clr.style.display = "inline-flex";
+      } else {
+        bg.style.backgroundImage = "";
+        hdr.classList.remove("has-cover");
+        if (clr) clr.style.display = "none";
+      }
+    }
+    function triggerProfCoverPick() {
+      tick();
+      const inp = $("#profCoverFile");
+      if (inp) inp.click();
+    }
+    function clearProfCover() {
+      tick();
+      try { localStorage.removeItem(PROF_COVER_KEY); } catch (e) {}
+      applyProfCover("");
+      toast("Cover removed");
+    }
+    function handleProfCoverUpload(ev) {
+      const file = ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1920;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          const ctx = cv.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          let out = cv.toDataURL("image/jpeg", 0.92);
+          try {
+            localStorage.setItem(PROF_COVER_KEY, out);
+          } catch (err) {
+            out = cv.toDataURL("image/jpeg", 0.78);
+            try { localStorage.setItem(PROF_COVER_KEY, out); } catch (e2) {}
+          }
+          applyProfCover(out);
+          chime(); toast("Full HD cover updated");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      ev.target.value = "";
+    }
+    try { applyProfCover(localStorage.getItem(PROF_COVER_KEY) || ""); } catch (e) {}
+    try {
+      const vc = getVoiceCfg();
+      if ($("#vLangVal") && vc.lang) $("#vLangVal").textContent = vc.lang;
+      if ($("#vSpeedVal") && vc.speed) $("#vSpeedVal").textContent = vc.speed;
+      if ($("#voiceToneVal") && vc.name) $("#voiceToneVal").textContent = `${vc.name} · ${vc.speed || "Normal"}`;
+      $$("#voiceCards .vcard").forEach(c => c.classList.toggle("on", c.dataset.voice === vc.name));
+    } catch (e) {}
+
     /* ============ VOICE MODE & VOICE SETTINGS ============ */
     let voiceRaf = null;
-    function openVoiceMode(btn) {
-      animateIcon(btn); const r = btn.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 8);
-      chime(); go("voice"); startVoiceBars();
+    let voiceRecog = null, voiceIsListening = false, voiceEnergy = 0, voiceLastQ = "", voiceLastA = "";
+    const VOICE_CFG_KEY = "sv_voice_cfg_v1";
+    function getVoiceCfg() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(VOICE_CFG_KEY) || "null");
+        if (saved && saved.name) return saved;
+      } catch (e) {}
+      return { name: "Aria", gender: "female", lang: "Hindi", speed: "Normal" };
     }
-    function closeVoiceMode() { cancelAnimationFrame(voiceRaf); go("home"); }
-    function voiceFollowup(title, reply) {
-      tick(); $("#voiceStatus").textContent = "Thinking..."; $("#voicePrompt").textContent = title;
-      setTimeout(() => { chime(); $("#voiceStatus").textContent = "Answering..."; $("#voiceAnswer").textContent = reply; }, 600);
+    function saveVoiceCfg(cfg) {
+      try { localStorage.setItem(VOICE_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    }
+    function getLangCode(langVal, sampleText = "") {
+      if (langVal === "Hindi") return "hi-IN";
+      if (langVal === "Marathi") return "mr-IN";
+      if (langVal === "English") return "en-IN";
+      return /[\u0900-\u097F]/.test(sampleText || "") ? "hi-IN" : "en-IN";
+    }
+    function speakWithSelectedVoice(text, opts = {}) {
+      if (!("speechSynthesis" in window) || !text) return;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      const clean = String(text).replace(/```[\s\S]*?```/g, "code block").replace(/[#*_`>|]/g, " ").replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      const cfg = getVoiceCfg();
+      const langLabel = opts.lang || ($("#vLangVal") ? $("#vLangVal").textContent : cfg.lang) || "Hindi";
+      const speedLabel = opts.speed || ($("#vSpeedVal") ? $("#vSpeedVal").textContent : cfg.speed) || "Normal";
+      const langCode = getLangCode(langLabel, clean);
+      const u = new SpeechSynthesisUtterance(clean.slice(0, 600));
+      u.lang = langCode;
+      u.rate = speedLabel.includes("1.2") ? 1.2 : (speedLabel.includes("0.85") ? 0.85 : 1.0);
+      if (cfg.gender === "male") u.pitch = 0.82;
+      else if (cfg.name === "Nova") u.pitch = 1.22;
+      else u.pitch = 1.12;
+
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      if (voices && voices.length) {
+        const prefix = langCode.split("-")[0].toLowerCase();
+        const langPool = voices.filter(v => (v.lang || "").toLowerCase().startsWith(prefix));
+        const pool = langPool.length ? langPool : voices;
+        const femRx = /female|woman|swara|lekha|heera|kalpana|samantha|aria|nova|zira|jenny|karen|veena|google हिन्दी/i;
+        const maleRx = /male|man|madhur|prabhat|hemant|rishi|david|daniel|alex|atlas|guy|mark/i;
+        let match = pool.find(v => cfg.gender === "male" ? maleRx.test(v.name) : femRx.test(v.name));
+        if (!match) match = pool[0];
+        if (match) u.voice = match;
+      }
+      u.onstart = () => { voiceEnergy = 1.0; };
+      u.onend = () => { voiceEnergy = 0.15; };
+      window.speechSynthesis.speak(u);
+    }
+    function openVoiceMode(btn) {
+      if (btn) { animateIcon(btn); const r = btn.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 8); }
+      chime(); go("voice"); startVoiceBars();
+      setTimeout(() => startVoiceListening(), 220);
+    }
+    function closeVoiceMode() {
+      stopVoiceListening();
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      cancelAnimationFrame(voiceRaf); go("home");
+    }
+    function stopVoiceAudioAndClose() {
+      tick();
+      closeVoiceMode();
+    }
+    function resetVoiceSession() {
+      tick();
+      voiceLastQ = ""; voiceLastA = "";
+      $("#voicePrompt").textContent = "How can I help?";
+      $("#voiceAnswer").textContent = "Listening for your next question...";
+      if ($("#voiceOpenChatBtn")) $("#voiceOpenChatBtn").style.display = "none";
+      startVoiceListening();
+    }
+    function stopVoiceListening() {
+      voiceIsListening = false;
+      voiceEnergy = 0.15;
+      if ($("#voiceMicBtn")) $("#voiceMicBtn").style.transform = "scale(1)";
+      if (voiceRecog) { try { voiceRecog.stop(); } catch (e) {} voiceRecog = null; }
+    }
+    function toggleVoiceListening() {
+      if (voiceIsListening) {
+        stopVoiceListening();
+        $("#voiceStatus").textContent = "Tap mic to speak";
+      } else {
+        startVoiceListening();
+      }
+    }
+    function startVoiceListening() {
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        $("#voiceStatus").textContent = "Mic unsupported in this browser";
+        $("#voiceAnswer").textContent = "Voice recognition is not available here. You can type your question in Main Chat.";
+        toast("Speech recognition unavailable");
+        return;
+      }
+      stopVoiceListening();
+      const cfg = getVoiceCfg();
+      const langLabel = $("#vLangVal") ? $("#vLangVal").textContent : cfg.lang;
+      const rec = new SR();
+      voiceRecog = rec;
+      rec.lang = getLangCode(langLabel);
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      voiceIsListening = true;
+      voiceEnergy = 0.85;
+      if ($("#voiceMicBtn")) $("#voiceMicBtn").style.transform = "scale(1.08)";
+      $("#voiceStatus").textContent = "Listening... Speak now";
+      $("#voicePrompt").textContent = "Listening...";
+      let finalText = "";
+      rec.onresult = (ev) => {
+        let interim = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const tr = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) finalText += tr + " ";
+          else interim += tr;
+        }
+        const live = (finalText + interim).trim();
+        if (live) {
+          $("#voicePrompt").textContent = live;
+          voiceEnergy = 1.25;
+        }
+      };
+      rec.onerror = (ev) => {
+        voiceIsListening = false; voiceEnergy = 0.15;
+        if ($("#voiceMicBtn")) $("#voiceMicBtn").style.transform = "scale(1)";
+        if (ev.error === "not-allowed") {
+          $("#voiceStatus").textContent = "Microphone permission needed";
+          $("#voiceAnswer").textContent = "Please allow microphone access in your browser/app settings, then tap the mic again.";
+        } else {
+          $("#voiceStatus").textContent = "Tap mic to try again";
+        }
+      };
+      rec.onend = () => {
+        voiceIsListening = false; voiceEnergy = 0.2;
+        if ($("#voiceMicBtn")) $("#voiceMicBtn").style.transform = "scale(1)";
+        const q = finalText.trim() || ($("#voicePrompt").textContent !== "Listening..." && $("#voicePrompt").textContent !== "How can I help?" ? $("#voicePrompt").textContent.trim() : "");
+        if (q) processVoiceQuery(q);
+        else $("#voiceStatus").textContent = "Tap mic to speak";
+      };
+      try { rec.start(); tone(660, 0.12, "sine", 0.08); } catch (e) { voiceIsListening = false; }
+    }
+    async function voiceAskQuick(promptPrefix) {
+      if (!voiceLastQ) { toast("Ask a question first"); return; }
+      await processVoiceQuery(`${promptPrefix}: ${voiceLastQ}`);
+    }
+    async function processVoiceQuery(q) {
+      voiceLastQ = q;
+      $("#voiceStatus").textContent = "Thinking...";
+      $("#voicePrompt").textContent = q;
+      $("#voiceAnswer").textContent = "Getting your answer...";
+      voiceEnergy = 0.65;
+      whoosh();
+      try {
+        const sess = typeof getAuthSession === "function" ? getAuthSession() : null;
+        const uname = (sess && sess.email) ? sess.email.split("@")[0] : "guest";
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, history: [], username: uname, email: (sess && sess.email) || "", mode: tier || "balanced", attachments: [] })
+        });
+        const d = await res.json().catch(() => ({}));
+        const reply = (res.ok && d.reply) ? d.reply : (d.detail || "Could not get an answer right now. Tap mic to retry.");
+        voiceLastA = reply;
+        chime();
+        const isLong = reply.length > 210 || /```|^##|\n-\s/m.test(reply);
+        if (isLong) {
+          $("#voiceStatus").textContent = "Detailed answer — Opening Main Chat...";
+          $("#voiceAnswer").textContent = reply.slice(0, 140) + "...";
+          speakWithSelectedVoice("Opening the detailed answer in main chat.");
+          setTimeout(() => transferVoiceToMainChat(q, reply), 900);
+        } else {
+          $("#voiceStatus").textContent = "Answering...";
+          $("#voiceAnswer").textContent = reply;
+          if ($("#voiceOpenChatBtn")) $("#voiceOpenChatBtn").style.display = "inline-flex";
+          speakWithSelectedVoice(reply);
+        }
+      } catch (e) {
+        $("#voiceStatus").textContent = "Network error";
+        $("#voiceAnswer").textContent = "Please check your internet connection and tap the mic again.";
+      }
+    }
+    function transferVoiceToMainChat(qArg, aArg) {
+      const q = qArg || voiceLastQ;
+      const a = aArg || voiceLastA;
+      if (!q || !a) { closeVoiceMode(); return; }
+      const c = getChat();
+      if (c.title === "New chat") c.title = q.slice(0, 32);
+      c.msgs.push({ r: "u", t: q, f: "" });
+      const fups = typeof generateFollowUps === "function" ? generateFollowUps(q, a, c, {}) : [];
+      c.msgs.push({ r: "a", t: a, fups });
+      saveChats();
+      cancelAnimationFrame(voiceRaf);
+      stopVoiceListening();
+      go("home");
+      loadChat(c);
+      scrollChat();
     }
     function startVoiceBars() {
       const c = $("#voiceCanvas"), ctx = c.getContext("2d"); let t = 0;
       function frame() {
-        t += 0.08; ctx.clearRect(0, 0, 392, 392);
+        t += 0.08 + voiceEnergy * 0.06; ctx.clearRect(0, 0, 392, 392);
+        const amp = 10 + voiceEnergy * 18;
         for (let i = 0; i < 36; i++) {
-          const ang = (i / 36) * Math.PI * 2, r1 = 138, r2 = 148 + Math.sin(t + i * 0.6) * 14;
+          const ang = (i / 36) * Math.PI * 2, r1 = 138, r2 = 148 + Math.sin(t + i * 0.6) * amp;
           ctx.beginPath(); ctx.moveTo(196 + Math.cos(ang) * r1, 196 + Math.sin(ang) * r1);
           ctx.lineTo(196 + Math.cos(ang) * r2, 196 + Math.sin(ang) * r2);
           ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--ac").trim() || "#2563eb";
@@ -5411,15 +5711,40 @@
       }
       cancelAnimationFrame(voiceRaf); frame();
     }
-    function selectVoiceCard(card, name, freq) {
+    function selectVoiceCard(card, name, gender, freq) {
       $$("#voiceCards .vcard").forEach(c => c.classList.remove("on")); card.classList.add("on");
-      tone(freq, 0.25, "sine", 0.14); const r = card.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 8);
-      $("#voiceToneVal").textContent = `${name} · ${$("#vSpeedVal").textContent}`; toast("Voice: " + name);
+      tone(freq || 520, 0.18, "sine", 0.12); const r = card.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 8);
+      const cfg = getVoiceCfg();
+      cfg.name = name; cfg.gender = gender || "female";
+      saveVoiceCfg(cfg);
+      $("#voiceToneVal").textContent = `${name} · ${$("#vSpeedVal").textContent}`;
+      toast(`Voice: ${name} (${cfg.gender})`);
+      const curLang = $("#vLangVal") ? $("#vLangVal").textContent : "Hindi";
+      const sample = curLang === "Hindi"
+        ? `नमस्ते, मैं ${name} हूँ। आपकी आवाज़ सेट हो गई है।`
+        : (curLang === "Marathi"
+          ? `नमस्कार, मी ${name} आहे. तुमचा आवाज सेट झाला आहे.`
+          : `Hi, I am ${name}. Your voice is ready.`);
+      speakWithSelectedVoice(sample, { lang: curLang });
     }
     function cycleVoiceOpt(id, opts) {
       tick(); const el = $("#" + id); const next = opts[(opts.indexOf(el.textContent) + 1) % opts.length];
       el.textContent = next;
-      if (id === "vSpeedVal") { const curName = ($("#voiceToneVal").textContent.split("·")[0] || "Calm").trim(); $("#voiceToneVal").textContent = `${curName} · ${next}`; }
+      const cfg = getVoiceCfg();
+      if (id === "vSpeedVal") {
+        cfg.speed = next;
+        const curName = ($("#voiceToneVal").textContent.split("·")[0] || cfg.name || "Aria").trim();
+        $("#voiceToneVal").textContent = `${curName} · ${next}`;
+      } else if (id === "vLangVal") {
+        cfg.lang = next;
+        const sample = next === "Hindi"
+          ? `नमस्ते, अब मैं हिंदी में बात करूँगी।`
+          : (next === "Marathi"
+            ? `नमस्कार, आता मी मराठीत बोलेन.`
+            : `Language switched to ${next}.`);
+        speakWithSelectedVoice(sample, { lang: next });
+      }
+      saveVoiceCfg(cfg);
       toast(next);
     }
 
@@ -5968,7 +6293,7 @@
         row.innerHTML = `
           <div class="set-left" style="min-width:0;flex:1">
             <span class="set-ico glass"><svg class="i"><use href="#${w.ico}"/></svg></span>
-            <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.name)}</div>
+            <div style="font-weight:600;font-size:13px;line-height:1.25;white-space:normal;word-break:break-word">${esc(w.name)}</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
             ${isOn ? `<button class="ws-open-btn icon-tap" type="button" style="margin:0;padding:4px 10px;font-size:11.5px">Open</button>` : ""}
@@ -6246,40 +6571,63 @@
       const ctxMeta = { memObj: retrieveContextualMemory(q, c), cites: [], chartData: null, hasDoc: false, docName: "", searchOk: false };
       let reply = "";
 
+      async function callWsAI(promptText) {
+        try {
+          const hist = (c.msgs || []).slice(-6).map(m => ({ r: m.r, t: m.t || "" }));
+          const sess = typeof getAuthSession === "function" ? getAuthSession() : null;
+          const uname = (sess && sess.email) ? sess.email.split("@")[0] : "guest";
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: promptText, history: hist, username: uname, email: (sess && sess.email) || "", mode: "balanced", attachments: [] })
+          });
+          const d = await res.json().catch(() => ({}));
+          if (res.ok && d.reply) return d.reply;
+          return d.detail || "AI server is busy right now — please try again.";
+        } catch (err) {
+          return "Network error — please check your connection and try again.";
+        }
+      }
+
       if (w.id === "ws_websearch") {
         const sr = await runSmartWebSearch(q);
-        if (sr.ok) {
+        if (sr.ok && sr.results.length) {
           ctxMeta.searchOk = true; ctxMeta.cites = sr.results;
-          reply = `### Web Search Results\nSources (${[...wsSelectedSources].join(", ")}):\n` + sr.results.map((r, i) => `- **[${i + 1}] ${r.title}**: ${(r.snippet || "").slice(0, 150)}`).join("\n");
+          const snipCtx = sr.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet || ""}`).join("\n");
+          reply = await callWsAI(`Answer this question clearly in simple language using these live web sources and cite [1], [2] etc.:\nQuestion: ${q}\nSources:\n${snipCtx}`);
         } else {
-          reply = `### Web Search Status\n${sr.reason}`;
+          reply = await callWsAI(`Answer clearly in simple language: ${q}`);
         }
       } else if (w.id === "ws_fileintel") {
         const docs = (c.files || []).filter(d => d.text);
         if (docs.length >= 2 && /compar|diff|both/i.test(q)) {
           ctxMeta.hasDoc = true; ctxMeta.docName = docs.map(d => d.name).join(" vs ");
-          reply = `### Document Comparison\n` + docs.slice(0, 3).map(d => `- **${d.name}**: ${(d.text || "").split(/\s+/).length} words · Preview: ${(d.text || "").slice(0, 110)}...`).join("\n");
+          const docCtx = docs.slice(0, 3).map(d => `File: ${d.name}\n${(d.text || "").slice(0, 2200)}`).join("\n---\n");
+          reply = await callWsAI(`Compare these documents clearly in simple language for the user's question: ${q}\n\n${docCtx}`);
         } else if (docs.length) {
-          ctxMeta.hasDoc = true; ctxMeta.docName = docs[docs.length - 1].name;
-          reply = answerFromDocument(q, docs[docs.length - 1]);
+          const doc = docs[docs.length - 1];
+          ctxMeta.hasDoc = true; ctxMeta.docName = doc.name;
+          reply = await callWsAI(`Based on the uploaded document "${doc.name}", answer simply and clearly: ${q}\n\nDocument excerpt:\n${(doc.text || "").slice(0, 5000)}`);
         } else {
-          reply = `Upload a **PDF, DOCX, TXT, CSV, or XLSX** file using the attachment button to analyze or compare documents.`;
+          reply = `Upload a **PDF, DOCX, TXT, CSV, or XLSX** file using the attachment button to analyze or ask questions about your document.`;
         }
       } else if (w.id === "ws_data") {
         const dDoc = (c.files || []).slice().reverse().find(d => d.analysis);
         if (dDoc) {
           ctxMeta.chartData = dDoc.analysis;
-          reply = answerFromDataset(q, dDoc.analysis);
+          const stats = answerFromDataset(q, dDoc.analysis);
+          const aiNote = await callWsAI(`Explain these dataset findings in simple, easy-to-understand bullet points for the user's question "${q}":\n${stats}`);
+          reply = `${stats}\n\n### Simple Insights\n${aiNote}`;
         } else {
-          reply = `Upload a **CSV or Excel (.xlsx)** dataset first so I can compute real statistics and render charts.`;
+          reply = `Upload a **CSV or Excel (.xlsx)** dataset first so I can compute real statistics, insights, and charts.`;
         }
       } else if (w.id === "ws_memory") {
         const greet = ctxMeta.memObj.name;
-        const memList = ctxMeta.memObj.used.length ? ctxMeta.memObj.used.map(x => `- ${x}`).join("\n") : "- No profile tags matched yet (check Profile or Privacy settings).";
-        reply = `### Contextual Memory Response for ${greet}\nApplied authorized context:\n${memList}\n\nResponse tailored to your **${ctxMeta.memObj.ai.personality}** · **${ctxMeta.memObj.ai.style}** preferences for **${q}**.`;
+        const memList = ctxMeta.memObj.used.length ? ctxMeta.memObj.used.join(", ") : "general profile";
+        reply = await callWsAI(`Personalize a simple, clear answer for ${greet} (Profile context: ${memList}; Style: ${ctxMeta.memObj.ai.personality}, ${ctxMeta.memObj.ai.style}). Question: ${q}`);
       } else {
         // ws_followup
-        reply = `### Follow-up Workspace\nHere is a clear breakdown for **${q}**:\n- Core concept explained cleanly with conversation context preserved.\n- Tap any of the **3 follow-up suggestions** below to explore deeper.`;
+        reply = await callWsAI(`Explain clearly in simple language with practical examples: ${q}`);
       }
 
       const fups = generateFollowUps(q, reply, c, ctxMeta);
