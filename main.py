@@ -1428,6 +1428,8 @@ async def get_admin_console():
         "users": users_list,
         "gateways": {
             "razorpayConnected": bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET),
+            "hasKeyId": bool(RAZORPAY_KEY_ID),
+            "hasKeySecret": bool(RAZORPAY_KEY_SECRET),
             "razorpayKeyHint": (RAZORPAY_KEY_ID[:10] + "..." if RAZORPAY_KEY_ID else ""),
             "razorpayMode": ("live" if RAZORPAY_KEY_ID.startswith("rzp_live_") else ("test" if RAZORPAY_KEY_ID else "none")),
             "stripeConnected": bool(STRIPE_SECRET_KEY),
