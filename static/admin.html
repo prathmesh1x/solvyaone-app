@@ -2258,8 +2258,8 @@
             <div class="list-row"><div><div style="font-size:13.5px;font-weight:600">Analytics Tracking</div><div style="font-size:11px;color:var(--mut)">GA4 G-REF8Q5HCKQ</div></div><div class="sw${ADMIN_STATE.appConfig.analyticsTracking?" on":""}" onclick="ADMIN_STATE.appConfig.analyticsTracking=!ADMIN_STATE.appConfig.analyticsTracking;saveAdminState();sfxToggle(ADMIN_STATE.appConfig.analyticsTracking);renderModule(11)"></div></div>
           </div>
           <div class="card-box glass anim-card" style="--stagger:80ms">
-            <div class="card-head"><span class="card-title">Payment Gateways</span><span class="pill-badge ${gw.razorpayEnabled || gw.stripeEnabled ? "ok" : "warn"}">${gw.razorpayEnabled ? "Razorpay Connected" : (gw.stripeEnabled ? "Stripe Connected" : "Connection Pending")}</span></div>
-            <p style="font-size:11.5px;color:var(--mut);margin-bottom:10px;line-height:1.4">${gw.razorpayEnabled ? `Live server keys detected (${esc(gw.razorpayKeyHint || "rzp_...")} · ${esc((gw.mode || "live").toUpperCase())} mode).` : `Razorpay &amp; Stripe adapters are prepared on the backend. Add <code style="color:var(--ac)">RAZORPAY_KEY_ID</code> &amp; <code style="color:var(--ac)">RAZORPAY_KEY_SECRET</code> in Render Environment.`}</p>
+            <div class="card-head"><span class="card-title">Payment Gateways</span><span id="admGwBadge" class="pill-badge ${gw.razorpayEnabled || gw.stripeEnabled ? "ok" : "warn"}">${gw.razorpayEnabled ? "Razorpay Connected" : (gw.stripeEnabled ? "Stripe Connected" : "Connection Pending")}</span></div>
+            <p id="admGwDesc" style="font-size:11.5px;color:var(--mut);margin-bottom:10px;line-height:1.4">${gw.razorpayEnabled ? `Live server keys detected (${esc(gw.razorpayKeyHint || "rzp_...")} · ${esc((gw.mode || "live").toUpperCase())} mode).` : `Razorpay &amp; Stripe adapters are prepared on the backend. Add <code style="color:var(--ac)">RAZORPAY_KEY_ID</code> &amp; <code style="color:var(--ac)">RAZORPAY_KEY_SECRET</code> in Render Environment.`}</p>
             <div class="seg-tabs">
               <button class="seg-tab${gw.selected==='razorpay'?' on':''}" type="button" onclick="ADMIN_STATE.gateways.selected='razorpay';saveAdminState();renderModule(11)">Razorpay</button>
               <button class="seg-tab${gw.selected==='stripe'?' on':''}" type="button" onclick="ADMIN_STATE.gateways.selected='stripe';saveAdminState();renderModule(11)">Stripe</button>
@@ -2827,6 +2827,21 @@
           if (d.gateways.razorpayMode && d.gateways.razorpayMode !== "none") ADMIN_STATE.gateways.mode = d.gateways.razorpayMode;
           ADMIN_STATE.gateways.stripeEnabled = !!d.gateways.stripeConnected;
           ADMIN_STATE.gateways.status = (d.gateways.razorpayConnected || d.gateways.stripeConnected) ? "connected" : "pending_credentials";
+          const gwBadge = document.getElementById("admGwBadge");
+          const gwDesc = document.getElementById("admGwDesc");
+          if (gwBadge) {
+            gwBadge.className = "pill-badge " + ((d.gateways.razorpayConnected || d.gateways.stripeConnected) ? "ok" : "warn");
+            gwBadge.textContent = d.gateways.razorpayConnected ? "Razorpay Connected" : (d.gateways.stripeConnected ? "Stripe Connected" : "Connection Pending");
+          }
+          if (gwDesc) {
+            if (d.gateways.razorpayConnected) {
+              gwDesc.textContent = `Live server keys detected (${d.gateways.razorpayKeyHint || "rzp_..."} · ${(d.gateways.razorpayMode || "live").toUpperCase()} mode).`;
+            } else if (d.gateways.hasKeyId && !d.gateways.hasKeySecret) {
+              gwDesc.textContent = "RAZORPAY_KEY_ID found, but RAZORPAY_KEY_SECRET is missing in Render Environment.";
+            } else if (!d.gateways.hasKeyId && d.gateways.hasKeySecret) {
+              gwDesc.textContent = "RAZORPAY_KEY_SECRET found, but RAZORPAY_KEY_ID is missing in Render Environment.";
+            }
+          }
         }
         if (Array.isArray(d.users) && d.users.length) {
           d.users.forEach(su => {
