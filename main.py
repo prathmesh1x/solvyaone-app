@@ -757,6 +757,8 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
             "ALWAYS reply in natural, easy Hinglish (Roman script) — never switch to Devanagari Hindi unless they wrote in Devanagari. "
             "For casual greetings or short questions, reply warmly in 1-2 crisp sentences. "
             "When an image is attached, inspect it directly and explain clearly what is shown. "
+            "For conceptual, educational, technical, or 'explain/how/why/deep' questions, provide a thorough, well-structured, deep explanation with clear ## headings, bullet points, concrete examples, and key takeaways. "
+            "Whenever the user asks for a diagram, flowchart, architecture, lifecycle, or visual step-by-step process, include a clean ```mermaid code block (e.g. flowchart TD with quoted node labels like A[\"Step 1\"]) to visualize it clearly. "
         )
     ) + f"Current live date and time: {now_str}. Always use this exact live time/date when asked — never guess. Never use Arabic unless asked. {len_hint}"
     temp = max(0.1, min(1.0, temp_pct / 100.0))
@@ -829,7 +831,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                     r = await client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
                         headers=g_hdrs,
-                        json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 900},
+                        json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 1800},
                     )
                     if r.status_code == 200:
                         txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
@@ -850,7 +852,7 @@ async def _call_ai(question: str, history: List[Dict[str, str]], temp_pct: int =
                         json={
                             "systemInstruction": {"parts": [{"text": sys_msg}]},
                             "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
-                            "generationConfig": {"temperature": temp, "maxOutputTokens": 900},
+                            "generationConfig": {"temperature": temp, "maxOutputTokens": 1800},
                         },
                     )
                     if r.status_code == 200:
@@ -891,70 +893,134 @@ async def api_images(request: Request):
     if not raw_q:
         return {"images": []}
     clean = _re.sub(
-        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english)\b",
+        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english|diagram|chart|deep|detail|details)\b",
         " ",
         raw_q,
         flags=_re.I,
     )
     q = " ".join(clean.split()) or raw_q
     imgs: List[Dict[str, str]] = []
+    seen_urls = set()
     hdrs = {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
+        "User-Agent": "SolvyaOneApp/2.0 (https://solvyaone.online)",
+        "Accept": "application/json",
     }
-    # Primary: DuckDuckGo Image Search
+
+    # 1. Wikipedia Opensearch + Page Summary (fast, reliable JSON API)
     try:
-        async with httpx.AsyncClient(timeout=3.0, follow_redirects=True) as client:
-            r0 = await client.get("https://duckduckgo.com/", params={"q": q, "iax": "images", "ia": "images"}, headers=hdrs)
-            m = _re.search(r'vqd=["\']?([^"\'&]+)', r0.text)
-            if m:
-                vqd = m.group(1)
-                r1 = await client.get(
-                    "https://duckduckgo.com/i.js",
-                    params={"l": "us-en", "o": "json", "q": q, "vqd": vqd, "f": ",,,", "p": "1"},
-                    headers={**hdrs, "Referer": "https://duckduckgo.com/"},
-                )
-                if r1.status_code == 200:
-                    for item in (r1.json().get("results") or []):
-                        u = item.get("image") or item.get("thumbnail") or ""
-                        if u.startswith("https://"):
-                            imgs.append({
-                                "url": u,
-                                "fallback": item.get("thumbnail") or u,
-                                "title": (item.get("title") or q)[:60],
-                                "source": (item.get("source") or "web").replace("www.", ""),
-                            })
-                        if len(imgs) >= 4:
-                            break
+        async with httpx.AsyncClient(timeout=2.8) as client:
+            sr = await client.get(
+                "https://en.wikipedia.org/w/api.php",
+                params={"action": "opensearch", "search": q, "limit": 4, "namespace": 0, "format": "json"},
+                headers=hdrs,
+            )
+            titles = (sr.json()[1] if sr.status_code == 200 and len(sr.json()) > 1 else [])
+            for title in titles[:4]:
+                pr = await client.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}", headers=hdrs)
+                if pr.status_code == 200:
+                    pd = pr.json()
+                    thumb = (pd.get("thumbnail") or {}).get("source") or (pd.get("originalimage") or {}).get("source")
+                    if thumb and thumb not in seen_urls:
+                        seen_urls.add(thumb)
+                        imgs.append({
+                            "url": thumb,
+                            "fallback": thumb,
+                            "title": (pd.get("title") or title)[:60],
+                            "source": "wikipedia.org",
+                        })
+                if len(imgs) >= 4:
+                    break
     except Exception:
         pass
 
-    # Fallback: Wikipedia / Wikimedia Commons API
-    if not imgs:
+    # 2. Wikimedia Commons Image Search API (reliable JSON API for any topic)
+    if len(imgs) < 3:
         try:
-            async with httpx.AsyncClient(timeout=2.5) as client:
-                sr = await client.get(
-                    "https://en.wikipedia.org/w/api.php",
-                    params={"action": "opensearch", "search": q, "limit": 3, "namespace": 0, "format": "json"},
+            async with httpx.AsyncClient(timeout=3.0) as client:
+                cr = await client.get(
+                    "https://commons.wikimedia.org/w/api.php",
+                    params={
+                        "action": "query",
+                        "generator": "search",
+                        "gsrnamespace": "6",
+                        "gsrsearch": q,
+                        "gsrlimit": "6",
+                        "prop": "imageinfo",
+                        "iiprop": "url|mime",
+                        "iiurlwidth": "640",
+                        "format": "json",
+                    },
                     headers=hdrs,
                 )
-                titles = (sr.json()[1] if sr.status_code == 200 and len(sr.json()) > 1 else [])
-                for title in titles[:3]:
-                    pr = await client.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}", headers=hdrs)
-                    if pr.status_code == 200:
-                        pd = pr.json()
-                        thumb = (pd.get("thumbnail") or {}).get("source") or (pd.get("originalimage") or {}).get("source")
-                        if thumb:
+                if cr.status_code == 200:
+                    pages = (cr.json().get("query") or {}).get("pages") or {}
+                    for pg in pages.values():
+                        info = (pg.get("imageinfo") or [{}])[0]
+                        mime = (info.get("mime") or "").lower()
+                        u = info.get("thumburl") or info.get("url") or ""
+                        if u.startswith("https://") and ("jpeg" in mime or "jpg" in mime or "png" in mime or "webp" in mime) and u not in seen_urls:
+                            seen_urls.add(u)
+                            t = (pg.get("title") or q).replace("File:", "").rsplit(".", 1)[0][:60]
                             imgs.append({
-                                "url": thumb,
-                                "fallback": thumb,
-                                "title": (pd.get("title") or title)[:60],
-                                "source": "wikipedia.org",
+                                "url": u,
+                                "fallback": u,
+                                "title": t,
+                                "source": "commons.wikimedia.org",
                             })
+                        if len(imgs) >= 4:
+                            break
         except Exception:
             pass
 
     return {"images": imgs[:4]}
+
+
+@app.post("/api/generate-image")
+async def api_generate_image(request: Request):
+    body = await request.json()
+    prompt = (body.get("prompt") or "").strip()
+    if not prompt:
+        raise HTTPException(400, "Image prompt is required.")
+    if _has_abuse(prompt):
+        raise HTTPException(400, "Inappropriate prompt is not allowed.")
+
+    # 1. Cloudflare Workers AI if configured
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        try:
+            import base64
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                r = await client.post(
+                    f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell",
+                    headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                    json={"prompt": prompt[:500]},
+                )
+                if r.status_code == 200:
+                    ct = r.headers.get("content-type", "")
+                    if "application/json" in ct:
+                        b64 = (r.json().get("result") or {}).get("image")
+                        if b64:
+                            return {"ok": True, "url": f"data:image/png;base64,{b64}", "prompt": prompt}
+                    else:
+                        b64 = base64.b64encode(r.content).decode()
+                        return {"ok": True, "url": f"data:image/png;base64,{b64}", "prompt": prompt}
+        except Exception:
+            pass
+
+    # 2. Pollinations AI (free, no key needed) fetched via backend so mobile never hits CORS
+    try:
+        import base64
+        from urllib.parse import quote
+        p_url = f"https://image.pollinations.ai/prompt/{quote(prompt[:400])}?width=768&height=768&nologo=true&seed={secrets.randbelow(999999)}"
+        async with httpx.AsyncClient(timeout=22.0, follow_redirects=True) as client:
+            r = await client.get(p_url, headers={"User-Agent": "SolvyaOne/2.0"})
+            if r.status_code == 200 and len(r.content) > 2000 and "image" in (r.headers.get("content-type") or "").lower():
+                ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0]
+                b64 = base64.b64encode(r.content).decode()
+                return {"ok": True, "url": f"data:{ct};base64,{b64}", "prompt": prompt}
+    except Exception:
+        pass
+
+    raise HTTPException(502, "Image generation server is busy right now. Please try again in a moment.")
 
 
 @app.post("/api/chat")
