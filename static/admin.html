@@ -1031,15 +1031,20 @@
       ["Slate Pearl", "#f4f6f8", "#cfd8e3", "#dfe6ee", "#c7dce0", "#334155", true]
     ];
     let curThemeIdx = 0;
+    let themeProgrammaticScroll = false;
+    const ADMIN_THEME_KEY = "sv_admin_theme_v1";
     const themeTracks = ["#themes", "#admThemes"];
     function centerThemeSwatch(trackEl, idx, smooth = true) {
-      if (!trackEl) return;
+      if (!trackEl || !trackEl.offsetParent || trackEl.clientWidth === 0) return;
       const btn = trackEl.children[idx];
       if (!btn) return;
+      themeProgrammaticScroll = true;
       const left = btn.offsetLeft - (trackEl.clientWidth - btn.offsetWidth) / 2;
       trackEl.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+      setTimeout(() => { themeProgrammaticScroll = false; }, 320);
     }
     function setTheme(i, announce, fromScrollEl = null) {
+      if (i < 0 || i >= T.length) i = 0;
       const changed = curThemeIdx !== i;
       curThemeIdx = i;
       const t = T[i];
@@ -1048,7 +1053,10 @@
       document.documentElement.style.setProperty("--c2", t[3]);
       document.documentElement.style.setProperty("--c3", t[4]);
       document.documentElement.style.setProperty("--ac", t[5]);
-      const _mtc=document.getElementById("metaThemeColor");if(_mtc)_mtc.content=document.body.classList.contains("light-theme")?"#05070c":"#eef2ff";document.body.classList.toggle("light-theme", !!t[6]);
+      document.body.classList.toggle("light-theme", !!t[6]);
+      const _mtc = document.getElementById("metaThemeColor");
+      if (_mtc) _mtc.content = !!t[6] ? "#eef2ff" : "#05070c";
+      try { localStorage.setItem(ADMIN_THEME_KEY, String(i)); } catch (e) {}
       syncDarkIco();
       themeTracks.forEach(sel => {
         const el = $(sel);
@@ -1081,8 +1089,10 @@
       });
       let scrollDeb = null;
       el.addEventListener("scroll", () => {
+        if (themeProgrammaticScroll || !el.offsetParent || el.clientWidth === 0) return;
         clearTimeout(scrollDeb);
         scrollDeb = setTimeout(() => {
+          if (themeProgrammaticScroll || !el.offsetParent || el.clientWidth === 0) return;
           const mid = el.scrollLeft + el.clientWidth / 2;
           let best = 0, bestDist = Infinity;
           [...el.children].forEach((btn, idx) => {
@@ -1097,7 +1107,9 @@
         }, 95);
       }, { passive: true });
     });
-    setTheme(0, false);
+    let _savedAdmTheme = 0;
+    try { _savedAdmTheme = parseInt(localStorage.getItem(ADMIN_THEME_KEY) || "0", 10) || 0; } catch (e) {}
+    setTheme(_savedAdmTheme, false);
 
     function toast(msg) {
       const el = $("#toast"); el.textContent = msg; el.classList.add("show");

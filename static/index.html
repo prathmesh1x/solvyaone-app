@@ -1230,7 +1230,11 @@
     .mem-badge {
       display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px;
       font-size: 11px; font-weight: 600; color: var(--ac);
-      background: color-mix(in srgb, var(--ac) 11%, transparent); margin-bottom: 6px;
+      background: color-mix(in srgb, var(--ac) 14%, transparent); margin-bottom: 6px;
+    }
+    body.dark .mem-badge {
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.18);
     }
     .mem-badge .i { width: 12px; height: 12px; }
 
@@ -4359,44 +4363,86 @@
 
     /* ============ IMAGES GENERATOR & LIBRARY PAGES ============ */
     let curImgStyle = "Liquid 3D";
-    const LIB_ITEMS = [
-      { title: "Iridescent Crystal Sphere", style: "Liquid 3D", c1: "#60a5fa", c2: "#a78bfa", c3: "#2dd4bf" },
-      { title: "Glacier Glass Horizon", style: "Minimal", c1: "#93c5fd", c2: "#e0f2fe", c3: "#38bdf8" },
-      { title: "Aurora Prism Wave", style: "Neon Glass", c1: "#c084fc", c2: "#38bdf8", c3: "#34d399" },
-      { title: "Warm Amber Monolith", style: "Editorial", c1: "#fdba74", c2: "#fca5a5", c3: "#fef3c7" }
-    ];
-    function makeArtSvg(item, idx) {
-      const gid = "art" + idx + "_" + Math.floor(Math.random() * 999);
-      return `<svg viewBox="0 0 200 200"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${item.c1}"/><stop offset="55%" stop-color="${item.c2}"/><stop offset="100%" stop-color="${item.c3}"/></linearGradient></defs><rect width="200" height="200" fill="url(#${gid})"/><circle cx="100" cy="96" r="52" fill="rgba(255,255,255,0.34)" stroke="rgba(255,255,255,0.75)" stroke-width="2"/><circle cx="80" cy="76" r="20" fill="rgba(255,255,255,0.45)"/><path d="M24 164 Q100 124 176 164" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3"/></svg>`;
+    const LIB_STORAGE_KEY = "sv_img_library_v1";
+    function loadLibItems() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(LIB_STORAGE_KEY) || "[]");
+        return Array.isArray(arr) ? arr.filter(x => x && x.url) : [];
+      } catch (e) { return []; }
     }
+    function saveLibItems(arr) {
+      try { localStorage.setItem(LIB_STORAGE_KEY, JSON.stringify((arr || []).slice(0, 24))); } catch (e) {}
+    }
+    let LIB_ITEMS = loadLibItems();
     function pickImgStyle(btn, st) {
       tick(); curImgStyle = st;
       $$("#imgStyles .style-chip").forEach(b => b.classList.remove("on"));
       btn.classList.add("on");
     }
-    function generateNewImage(btn) {
+    async function generateNewImage(btn) {
       animateIcon(btn);
-      const prompt = ($("#imgPrompt").value || "").trim() || "Liquid glass cosmic orb";
-      const pal = T[themeIdx];
-      const item = { title: prompt.slice(0, 28), style: curImgStyle, c1: pal[2], c2: pal[3], c3: pal[7] };
-      LIB_ITEMS.unshift(item);
-      $("#genArtPreview").innerHTML = makeArtSvg(item, 0);
-      $("#genCap").textContent = `${item.title} (${item.style})`;
+      const rawPrompt = ($("#imgPrompt").value || "").trim();
+      if (!rawPrompt) { toast("Enter an image prompt first"); $("#imgPrompt").focus(); return; }
+      const fullPrompt = `${rawPrompt}, ${curImgStyle} style, high quality`;
+      const prevTxt = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="i" style="width:16px;height:16px"><use href="#spark"/></svg><span>Generating...</span>`;
       $("#genResult").classList.add("show");
-      chime();
-      const r = btn.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 12);
-      toast("Image generated & saved to Library");
+      $("#genArtPreview").innerHTML = `<div style="height:220px;display:grid;place-items:center;color:var(--mut);font-size:13px;font-weight:600">Generating real AI image...</div>`;
+      $("#genCap").textContent = `${rawPrompt.slice(0, 32)} (${curImgStyle})`;
+      try {
+        const res = await fetch("/api/generate-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: fullPrompt })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.url) {
+          throw new Error(d.detail || "Image generation failed");
+        }
+        const item = { title: rawPrompt.slice(0, 36), style: curImgStyle, url: d.url, createdAt: Date.now() };
+        LIB_ITEMS.unshift(item);
+        saveLibItems(LIB_ITEMS);
+        $("#genArtPreview").innerHTML = `<img src="${d.url}" alt="${esc(item.title)}" style="width:100%;height:100%;max-height:340px;object-fit:cover;border-radius:14px;display:block" />`;
+        $("#genCap").textContent = `${item.title} (${item.style})`;
+        chime();
+        const r = btn.getBoundingClientRect(); sparks(r.x + r.width / 2, r.y + r.height / 2, 12);
+        toast("Image generated & saved to Library");
+      } catch (err) {
+        $("#genArtPreview").innerHTML = `<div style="height:160px;display:grid;place-items:center;padding:16px;text-align:center;color:#ef4444;font-size:13px;font-weight:600">${esc(err.message || "Could not generate image. Please try again.")}</div>`;
+        toast("Image generation failed");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevTxt;
+      }
     }
     function openLibrary() {
+      LIB_ITEMS = loadLibItems();
       const grid = $("#libGrid");
       grid.innerHTML = "";
-      LIB_ITEMS.forEach((it, i) => {
+      if (!LIB_ITEMS.length) {
+        grid.innerHTML = `<div class="glass" style="grid-column:1/-1;padding:24px 16px;border-radius:18px;text-align:center">
+          <div style="font-weight:600;font-size:14px;margin-bottom:6px">Your Library is empty</div>
+          <div style="font-size:12.5px;color:var(--mut);margin-bottom:12px">Generate an image and it will be saved here.</div>
+          <button class="gen-btn icon-tap" type="button" style="width:auto;padding:9px 16px" onclick="go('imagesGen')">Create Image</button>
+        </div>`;
+        go("library");
+        return;
+      }
+      LIB_ITEMS.forEach((it, idx) => {
         const card = document.createElement("div");
         card.className = "lib-card glass";
-        card.innerHTML = `<div class="lib-art">${makeArtSvg(it, i)}</div><div class="lib-cap"></div><div class="lib-sub"></div>`;
+        card.innerHTML = `<div class="lib-art"><img src="${it.url}" alt="${esc(it.title)}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:12px" /></div><div class="lib-cap"></div><div class="lib-sub" style="display:flex;justify-content:space-between;align-items:center"><span></span><button type="button" class="view-more-btn" style="margin:0;padding:2px 7px;font-size:10.5px" title="Delete">✕</button></div>`;
         card.querySelector(".lib-cap").textContent = it.title;
-        card.querySelector(".lib-sub").textContent = it.style;
-        card.onclick = () => { pop(); toast(it.title); };
+        card.querySelector(".lib-sub span").textContent = it.style;
+        card.querySelector(".lib-sub button").onclick = (ev) => {
+          ev.stopPropagation();
+          LIB_ITEMS.splice(idx, 1);
+          saveLibItems(LIB_ITEMS);
+          openLibrary();
+          toast("Removed from Library");
+        };
+        card.onclick = () => { pop(); const w = window.open("", "_blank"); if (w) w.document.write(`<img src="${it.url}" style="max-width:100%;height:auto"/>`); };
         grid.append(card);
       });
       go("library");
@@ -5141,7 +5187,7 @@
 
     async function buildReply(q, ctxMeta) {
       const lower = (q || "").toLowerCase();
-      const timeSensitive = /\b(latest|today|news|current|2026|price|weather|score|live)\b/i.test(lower);
+      const timeSensitive = /\b(latest|today|news|current|2026|price|weather|score|live|pin\s*code|pincode|postal|zip\s*code|ifsc|std\s*code|capital|population|who\s+is)\b/i.test(lower);
 
       // 1. Check Data Analysis (CSV / XLSX)
       const dataDoc = activeDocs.find(d => d.kind === "data" && d.analysis);
@@ -5157,14 +5203,14 @@
         return answerFromDocument(q, textDoc);
       }
 
-      // 3. Check Smart Web Search
+      // 3. Check Smart Web Search & pass verified snippets to AI
+      let searchSnippets = "";
       if (webSearchOn || timeSensitive) {
         const sr = await runSmartWebSearch(q);
-        if (sr.ok) {
+        if (sr.ok && sr.results && sr.results.length) {
           ctxMeta.searchOk = true;
           ctxMeta.cites = sr.results;
-          return `### Web Search Breakdown\nHere is what verified sources report for **${q}**:\n` +
-            sr.results.map((r, i) => `${i + 1}. **${r.title}**: ${(r.snippet || "").slice(0, 165)}`).join("\n");
+          searchSnippets = sr.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet || ""}`).join("\n");
         } else if (webSearchOn) {
           ctxMeta.searchNotice = sr.reason;
         }
@@ -5179,7 +5225,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, history: hist, username: uname, email: (sess && sess.email) || "", mode: tier, attachments: [] }),
+          body: JSON.stringify({ question: searchSnippets ? `Use these live verified search snippets to answer accurately (do not guess numbers/codes if missing):\n${searchSnippets}\n\nUser question: ${q}` : q, history: hist, username: uname, email: (sess && sess.email) || "", mode: tier, attachments: [] }),
           signal: ctl ? ctl.signal : undefined
         });
         const raw = await res.text();
@@ -5230,7 +5276,8 @@
         ctxMeta.quiz = { title: "Choose how deeply to explore:", opts: ["Beginner — Easy explanation", "Advanced — Technical breakdown", "Real-World Examples"] };
       }
       const isImgGen = /\b(generate|create|draw|make|banao|bana|banado)\b.*\b(image|photo|picture|pic|art|logo|wallpaper|poster|illustration)\b|^\/imagine\s+/i.test(q || "");
-      const wantsImgs = !isImgGen && q && q.length > 3 && !/^(hi|hello|hey|ok|thanks|hii|helo|bye)$/i.test(q.trim());
+      const nonVisualQ = /\b(pin\s*code|pincode|postal|zip\s*code|otp|ifsc|password|math|calculate|solve|code|script|html|css|python|javascript|sql|translate|meaning|date|time|age|salary|emi|gst|tax|percentage|convert|hi|hello|hey|ok|thanks|hii|helo|bye)\b/i.test((q || "").trim());
+      const wantsImgs = !isImgGen && !nonVisualQ && q && q.length > 4;
       const promptTxt = q || (c.msgs[c.msgs.length - 1] && c.msgs[c.msgs.length - 1].t) || "your attachment";
       let replyText = "";
       if (isImgGen) {
