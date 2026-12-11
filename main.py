@@ -894,12 +894,13 @@ async def api_images(request: Request):
     if not raw_q:
         return {"images": []}
     clean = _re.sub(
-        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english|diagram|chart|deep|detail|details|kya|hai|hain|hota|hoti|hote|kaise|kaam|karta|karti|karte|batao|bataye|samjhao|ke|bare|me|mein|aur|ka|ki|ko|se|par|pe|karo|wala|wali|wale)\b",
+        r"\b(make|explain|what|is|are|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight|image|images|photo|photos|picture|pictures|pic|pics|in|hindi|english|diagram|chart|deep|detail|details|kya|hai|hain|hota|hoti|hote|kaise|kaam|karta|karti|karte|batao|bataye|btado|batado|bataiye|samjhao|ke|bare|me|mein|aur|ka|ki|ko|se|par|pe|karo|wala|wali|wale|muje|mujhe|chahiye|chaiye|chahie|na|please|plz|pls|yaar|bhai|bro|sir|pin|code|pincode|postal|zip|ifsc|number|info|information)\b",
         " ",
         raw_q,
         flags=_re.I,
     )
     q = " ".join(clean.split()) or raw_q
+    q_words = [w.lower() for w in _re.findall(r"[a-zA-Z0-9]{3,}", q)]
     imgs: List[Dict[str, str]] = []
     seen_urls = set()
     bing_hdrs = {
@@ -922,6 +923,9 @@ async def api_images(request: Request):
                         u = (meta.get("murl") or "").strip()
                         t = (meta.get("t") or q).strip()[:60]
                         if u.startswith("https://") and u not in seen_urls and not any(x in u.lower() for x in ("bing.com", "gstatic", "doubleclick")):
+                            hay = (t + " " + u).lower()
+                            if q_words and not any(w in hay for w in q_words):
+                                continue
                             seen_urls.add(u)
                             domain = u.split("/")[2].replace("www.", "") if len(u.split("/")) > 2 else "web"
                             imgs.append({"url": u, "fallback": meta.get("turl") or u, "title": t, "source": domain})
@@ -989,19 +993,36 @@ async def api_generate_image(request: Request):
         except Exception:
             pass
 
-    # 2. Pollinations AI (free, no key needed) fetched via backend so mobile never hits CORS
-    try:
-        import base64
-        from urllib.parse import quote
-        p_url = f"https://image.pollinations.ai/prompt/{quote(prompt[:400])}?width=768&height=768&nologo=true&seed={secrets.randbelow(999999)}"
-        async with httpx.AsyncClient(timeout=22.0, follow_redirects=True) as client:
-            r = await client.get(p_url, headers={"User-Agent": "SolvyaOne/2.0"})
-            if r.status_code == 200 and len(r.content) > 2000 and "image" in (r.headers.get("content-type") or "").lower():
-                ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0]
-                b64 = base64.b64encode(r.content).decode()
-                return {"ok": True, "url": f"data:{ct};base64,{b64}", "prompt": prompt}
-    except Exception:
-        pass
+    # 2. Google Gemini Image Generation if GEMINI_API_KEY is configured
+    if GEMINI_API_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                gr = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}",
+                    json={"instances": [{"prompt": prompt[:500]}], "parameters": {"sampleCount": 1}},
+                )
+                if gr.status_code == 200:
+                    preds = gr.json().get("predictions") or []
+                    if preds and preds[0].get("bytesBase64Encoded"):
+                        mime = preds[0].get("mimeType") or "image/png"
+                        return {"ok": True, "url": f"data:{mime};base64,{preds[0]['bytesBase64Encoded']}", "prompt": prompt}
+        except Exception:
+            pass
+
+    # 3. Pollinations AI (free, no key needed) fetched via backend so mobile never hits CORS
+    import base64
+    from urllib.parse import quote
+    for model_name in ("flux", "turbo"):
+        try:
+            p_url = f"https://image.pollinations.ai/prompt/{quote(prompt[:400])}?width=768&height=768&nologo=true&model={model_name}&seed={secrets.randbelow(999999)}"
+            async with httpx.AsyncClient(timeout=28.0, follow_redirects=True) as client:
+                r = await client.get(p_url, headers={"User-Agent": "Mozilla/5.0 SolvyaOne/2.0"})
+                if r.status_code == 200 and len(r.content) > 2000 and "image" in (r.headers.get("content-type") or "").lower():
+                    ct = (r.headers.get("content-type") or "image/jpeg").split(";")[0]
+                    b64 = base64.b64encode(r.content).decode()
+                    return {"ok": True, "url": f"data:{ct};base64,{b64}", "prompt": prompt}
+        except Exception:
+            continue
 
     raise HTTPException(502, "Image generation server is busy right now. Please try again in a moment.")
 
