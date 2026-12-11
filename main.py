@@ -28,6 +28,9 @@ GROQ_API_KEY = "".join(os.getenv("GROQ_API_KEY", "").split())
 GEMINI_API_KEY = "".join(os.getenv("GEMINI_API_KEY", "").split())
 CF_ACCOUNT_ID = "".join(os.getenv("CF_ACCOUNT_ID", "").split())
 CF_API_TOKEN = "".join(os.getenv("CF_API_TOKEN", "").split())
+RAZORPAY_KEY_ID = "".join(os.getenv("RAZORPAY_KEY_ID", "").split())
+RAZORPAY_KEY_SECRET = "".join(os.getenv("RAZORPAY_KEY_SECRET", "").split())
+STRIPE_SECRET_KEY = "".join(os.getenv("STRIPE_SECRET_KEY", "").split())
 
 ADMIN_EMAIL = (os.getenv("SOLVYA_ADMIN_EMAIL") or "prathmeshchindhe2008@gmail.com").strip().lower()
 ADMIN_PASS = (os.getenv("SOLVYA_ADMIN_PASS") or "solvya@123").strip()
@@ -1176,7 +1179,7 @@ def _merged_admin_providers(st: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
-async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], sys_msg: str, question: str, temp: float) -> Optional[str]:
+async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], sys_msg: str, question: str, temp: float, errs: Optional[List[str]] = None) -> Optional[str]:
     name = (p.get("name") or "").lower()
     model = (p.get("model") or "").strip()
     key = (p.get("apiKey") or "").strip()
@@ -1185,6 +1188,7 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
     if "gemini" in name or "google" in name:
         use_key = key or GEMINI_API_KEY
         if not use_key:
+            if errs is not None: errs.append("Google Gemini: No API key (add GEMINI_API_KEY on Render or paste key in Admin > Models > Edit)")
             return None
         cand_models = []
         for gm in ([model] if model else []) + ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
@@ -1212,24 +1216,31 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
                             txt = "".join(pt.get("text", "") for pt in cands[0].get("content", {}).get("parts", [])).strip()
                             if txt:
                                 return txt
-                except Exception:
+                    else:
+                        if errs is not None: errs.append(f"Google Gemini ({gm}) HTTP {r.status_code}")
+                except Exception as ex:
+                    if errs is not None: errs.append(f"Google Gemini ({gm}) err: {str(ex)[:60]}")
                     continue
         return None
 
     if "cloudflare" in name:
-        if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+        cf_tk = key or CF_API_TOKEN
+        if not (CF_ACCOUNT_ID and cf_tk):
+            if errs is not None: errs.append("Cloudflare AI: Missing CF_ACCOUNT_ID or CF_API_TOKEN")
             return None
         m = model or "@cf/meta/llama-3.1-8b-instruct"
-        async with httpx.AsyncClient(timeout=16.0) as client:
+        async with httpx.AsyncClient(timeout=18.0) as client:
             r = await client.post(
                 f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{m}",
-                headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                headers={"Authorization": f"Bearer {cf_tk}"},
                 json={"messages": msgs},
             )
             if r.status_code == 200:
                 txt = (r.json().get("result", {}).get("response") or "").strip()
                 if txt:
                     return txt
+            elif errs is not None:
+                errs.append(f"Cloudflare AI HTTP {r.status_code}")
         return None
 
     base_url = "https://api.groq.com/openai/v1/chat/completions"
@@ -1258,17 +1269,29 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
         model = model or "llama-3.1-8b-instant"
 
     if not use_key:
+        if errs is not None: errs.append(f"{p.get('name')}: No API key configured")
         return None
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        r = await client.post(
-            base_url,
-            headers={"Authorization": f"Bearer {use_key}", "Content-Type": "application/json"},
-            json={"model": model, "messages": msgs, "temperature": temp, "max_tokens": 1800},
-        )
-        if r.status_code == 200:
-            txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
-            if txt:
-                return txt
+    try_models = [model]
+    if "groq" in name:
+        for gm in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+            if gm not in try_models:
+                try_models.append(gm)
+    async with httpx.AsyncClient(timeout=16.0) as client:
+        for mdl in try_models:
+            try:
+                r = await client.post(
+                    base_url,
+                    headers={"Authorization": f"Bearer {use_key}", "Content-Type": "application/json"},
+                    json={"model": mdl, "messages": msgs, "temperature": temp, "max_tokens": 1800},
+                )
+                if r.status_code == 200:
+                    txt = (r.json()["choices"][0]["message"]["content"] or "").strip()
+                    if txt:
+                        return txt
+                elif errs is not None:
+                    errs.append(f"{p.get('name')} ({mdl}) HTTP {r.status_code}")
+            except Exception as ex:
+                if errs is not None: errs.append(f"{p.get('name')} err: {str(ex)[:60]}")
     return None
 
 
@@ -1306,6 +1329,12 @@ async def get_admin_console():
             "cost": round(float(metrics.get("cost") or 0.0), 2),
         },
         "users": users_list,
+        "gateways": {
+            "razorpayConnected": bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET),
+            "razorpayKeyHint": (RAZORPAY_KEY_ID[:10] + "..." if RAZORPAY_KEY_ID else ""),
+            "razorpayMode": ("live" if RAZORPAY_KEY_ID.startswith("rzp_live_") else ("test" if RAZORPAY_KEY_ID else "none")),
+            "stripeConnected": bool(STRIPE_SECRET_KEY),
+        },
     }
 
 
@@ -1418,19 +1447,23 @@ async def chat_api(req: ChatReq):
                 if txt:
                     m_list.append({"role": role, "content": txt[:1200]})
             m_list.append({"role": "user", "content": effective_q[:3000]})
+            prov_errs: List[str] = []
             for p in ordered:
                 try:
-                    res_txt = await _call_custom_provider(p, m_list, sys_m, effective_q, max(0.1, min(1.0, temp_pct / 100.0)))
+                    res_txt = await _call_custom_provider(p, m_list, sys_m, effective_q, max(0.1, min(1.0, temp_pct / 100.0)), prov_errs)
                     if res_txt:
                         ans = res_txt
                         used_pid = p["id"]
                         break
-                except Exception:
+                except Exception as ex:
+                    prov_errs.append(str(ex)[:60])
                     continue
         else:
+            prov_errs = []
             ans = await _call_ai(effective_q, req.history, temp_pct, ai_cfg, req.attachments)
         if not ans:
-            raise HTTPException(503, "Enabled AI providers could not respond right now. Please check API keys or try again.")
+            detail_msg = " | ".join(prov_errs[:3]) if prov_errs else "Enabled AI providers could not respond right now. Please check API keys or try again."
+            raise HTTPException(503, detail_msg)
         try:
             metrics = dict(st.get("ai_metrics") or {"requests": 0, "cost": 0.0, "by_provider": {}})
             metrics["requests"] = int(metrics.get("requests") or 0) + 1
