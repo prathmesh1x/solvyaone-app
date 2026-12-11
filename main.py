@@ -1186,23 +1186,34 @@ async def _call_custom_provider(p: Dict[str, Any], msgs: List[Dict[str, Any]], s
         use_key = key or GEMINI_API_KEY
         if not use_key:
             return None
-        m = model or "gemini-2.5-flash"
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            r = await client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={use_key}",
-                headers={"User-Agent": "SolvyaOne/2.0"},
-                json={
-                    "systemInstruction": {"parts": [{"text": sys_msg}]},
-                    "contents": [{"role": "user", "parts": [{"text": question[:2000]}]}],
-                    "generationConfig": {"temperature": temp, "maxOutputTokens": 1800},
-                },
-            )
-            if r.status_code == 200:
-                cands = r.json().get("candidates") or []
-                if cands:
-                    txt = "".join(pt.get("text", "") for pt in cands[0].get("content", {}).get("parts", [])).strip()
-                    if txt:
-                        return txt
+        cand_models = []
+        for gm in ([model] if model else []) + ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+            if gm and gm not in cand_models:
+                cand_models.append(gm)
+        gem_contents = [
+            {"role": ("model" if x["role"] == "assistant" else "user"), "parts": [{"text": x["content"][:3000]}]}
+            for x in msgs if x.get("role") != "system"
+        ] or [{"role": "user", "parts": [{"text": question[:3000]}]}]
+        async with httpx.AsyncClient(timeout=18.0) as client:
+            for gm in cand_models:
+                try:
+                    r = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={use_key}",
+                        headers={"User-Agent": "Mozilla/5.0 SolvyaOne/2.0"},
+                        json={
+                            "systemInstruction": {"parts": [{"text": sys_msg}]},
+                            "contents": gem_contents,
+                            "generationConfig": {"temperature": temp, "maxOutputTokens": 1800},
+                        },
+                    )
+                    if r.status_code == 200:
+                        cands = r.json().get("candidates") or []
+                        if cands:
+                            txt = "".join(pt.get("text", "") for pt in cands[0].get("content", {}).get("parts", [])).strip()
+                            if txt:
+                                return txt
+                except Exception:
+                    continue
         return None
 
     if "cloudflare" in name:
