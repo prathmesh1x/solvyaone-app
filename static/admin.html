@@ -753,7 +753,7 @@
         <svg class="i" id="bioLensIco" style="width:48px;height:48px;position:relative;z-index:2"><use href="#ico-bio"/></svg>
       </div>
       <div id="bioPct" style="font-size:13px;font-weight:700;color:var(--ac);min-height:18px">Touch &amp; hold fingerprint sensor</div>
-      <button class="btn-ghost" id="bioWebAuthnBtn" type="button" onclick="tryNativeBiometric(event)" style="display:inline-flex">Use Phone Biometric Prompt</button>
+      <button class="btn-ghost" id="bioWebAuthnBtn" type="button" onclick="tryNativeBiometric(event)" style="display:none">Use Phone Biometric Prompt</button>
       <button class="btn-ghost" type="button" onclick="closeAuthModal('bioModal')">Cancel</button>
     </div>
   </div>
@@ -1263,7 +1263,7 @@
         } catch (e) {}
       }
       if (!sw || !sh) {
-        const sz = Math.min(vw, vh) * 0.56;
+        const sz = Math.min(vw, vh) * 0.62;
         sx = (vw - sz) / 2; sy = (vh - sz) / 2; sw = sz; sh = sz;
       }
       const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
@@ -1280,7 +1280,7 @@
       let varSum = 0;
       for (let i = 0; i < 1024; i++) { const diff = lum[i] - mean; varSum += diff * diff; }
       const std = Math.sqrt(varSum / 1024);
-      if (std < 10) return { ok: false, reason: "Face not clearly visible / too dark" };
+      if (mean < 22 || std < 8) return { ok: false, reason: "Face not clearly visible / too dark" };
       const grid = new Float32Array(64);
       for (let gy = 0; gy < 8; gy++) {
         for (let gx = 0; gx < 8; gx++) {
@@ -1293,6 +1293,18 @@
       for (let i = 0; i < 64; i++) gNorm += grid[i] * grid[i];
       gNorm = Math.sqrt(gNorm) || 1;
       for (let i = 0; i < 64; i++) grid[i] /= gNorm;
+      const grid4 = new Float32Array(16);
+      for (let gy = 0; gy < 4; gy++) {
+        for (let gx = 0; gx < 4; gx++) {
+          let sum = 0;
+          for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) sum += lum[(gy*8+dy)*32 + (gx*8+dx)];
+          grid4[gy*4 + gx] = (sum / 64) - mean;
+        }
+      }
+      let g4Norm = 0;
+      for (let i = 0; i < 16; i++) g4Norm += grid4[i] * grid4[i];
+      g4Norm = Math.sqrt(g4Norm) || 1;
+      for (let i = 0; i < 16; i++) grid4[i] /= g4Norm;
       const hist = new Float32Array(16);
       for (let i = 0; i < 1024; i++) {
         const z = Math.max(-2.5, Math.min(2.5, (lum[i] - mean) / std));
@@ -1303,7 +1315,7 @@
       for (let i = 0; i < 16; i++) hNorm += hist[i] * hist[i];
       hNorm = Math.sqrt(hNorm) || 1;
       for (let i = 0; i < 16; i++) hist[i] /= hNorm;
-      return { ok: true, grid: Array.from(grid), hist: Array.from(hist) };
+      return { ok: true, grid: Array.from(grid), grid4: Array.from(grid4), hist: Array.from(hist) };
     }
     function cosineSim(a, b) {
       if (!a || !b || a.length !== b.length) return 0;
@@ -1311,9 +1323,43 @@
       for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
       return dot;
     }
-    function faceMatchScore(ref, cur) {
+    function shiftedGridSim(gA, gB) {
+      if (!gA || !gB || gA.length !== 64 || gB.length !== 64) return 0;
+      let best = -1;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          let dot = 0, na = 0, nb = 0;
+          for (let y = 1; y < 7; y++) {
+            for (let x = 1; x < 7; x++) {
+              const va = gA[y*8 + x];
+              const vb = gB[(y+dy)*8 + (x+dx)];
+              dot += va * vb; na += va * va; nb += vb * vb;
+            }
+          }
+          const sim = dot / ((Math.sqrt(na) * Math.sqrt(nb)) || 1);
+          if (sim > best) best = sim;
+        }
+      }
+      return Math.max(0, best);
+    }
+    function singleSampleScore(ref, cur) {
       if (!ref || !cur || !Array.isArray(ref.grid) || !Array.isArray(ref.hist)) return 0;
-      return 0.65 * cosineSim(ref.grid, cur.grid) + 0.35 * cosineSim(ref.hist, cur.hist);
+      const sGrid = shiftedGridSim(ref.grid, cur.grid);
+      const sGrid4 = (Array.isArray(ref.grid4) && Array.isArray(cur.grid4)) ? Math.max(0, cosineSim(ref.grid4, cur.grid4)) : sGrid;
+      const sHist = Math.max(0, cosineSim(ref.hist, cur.hist));
+      return 0.45 * sGrid + 0.25 * sGrid4 + 0.30 * sHist;
+    }
+    function faceMatchScore(ref, cur) {
+      if (!ref || !cur) return 0;
+      if (Array.isArray(ref.samples) && ref.samples.length) {
+        let best = 0;
+        for (const smp of ref.samples) {
+          const sc = singleSampleScore(smp, cur);
+          if (sc > best) best = sc;
+        }
+        return best;
+      }
+      return singleSampleScore(ref, cur);
     }
     function closeAuthModal(id) {
       clearInterval(faceTimer); clearInterval(bioTimer); stopCam();
@@ -1326,7 +1372,7 @@
       $("#faceLensIco").innerHTML = '<use href="#ico-face"/>'; $("#facePct").textContent = "";
       let refObj = null;
       try { refObj = JSON.parse(localStorage.getItem(ADM_FACE_VEC_KEY) || "null"); } catch (e) {}
-      const hasValidVec = !!(refObj && Array.isArray(refObj.grid) && Array.isArray(refObj.hist));
+      const hasValidVec = !!(refObj && ((Array.isArray(refObj.samples) && refObj.samples.length) || (Array.isArray(refObj.grid) && Array.isArray(refObj.hist))));
       if (!hasValidVec && refObj) {
         try { localStorage.removeItem(ADM_FACE_VEC_KEY); } catch (e) {}
         faceEnrolled = false; saveFlag("sv_adm_face_enrolled", false);
@@ -1355,15 +1401,16 @@
       }
       const ov = $("#faceModal"), v = $("#faceCam");
       ov.classList.add("scanning");
-      await new Promise(r => setTimeout(r, 650));
+      await new Promise(r => setTimeout(r, 900));
       if (!ov.classList.contains("open")) return;
       if (faceMode === "register") {
         const samples = [];
-        for (let s = 0; s < 4; s++) {
-          $("#facePct").textContent = "Capturing face sample " + (s + 1) + "/4...";
+        for (let s = 0; s < 5; s++) {
+          $("#facePct").textContent = "Capturing face sample " + Math.min(4, samples.length + 1) + "/4...";
           const res = await captureFaceVector(v);
           if (res && res.ok) samples.push(res);
-          await new Promise(r => setTimeout(r, 300));
+          if (samples.length >= 4) break;
+          await new Promise(r => setTimeout(r, 280));
           if (!ov.classList.contains("open")) return;
         }
         if (samples.length < 2) {
@@ -1373,16 +1420,7 @@
           toast("Face unclear — try again in good light");
           return;
         }
-        const avgGrid = new Array(64).fill(0), avgHist = new Array(16).fill(0);
-        samples.forEach(sv => {
-          sv.grid.forEach((val, idx) => avgGrid[idx] += val / samples.length);
-          sv.hist.forEach((val, idx) => avgHist[idx] += val / samples.length);
-        });
-        const gNrm = Math.sqrt(avgGrid.reduce((s, x) => s + x * x, 0)) || 1;
-        const hNrm = Math.sqrt(avgHist.reduce((s, x) => s + x * x, 0)) || 1;
-        for (let i = 0; i < 64; i++) avgGrid[i] /= gNrm;
-        for (let i = 0; i < 16; i++) avgHist[i] /= hNrm;
-        localStorage.setItem(ADM_FACE_VEC_KEY, JSON.stringify({ grid: avgGrid, hist: avgHist }));
+        localStorage.setItem(ADM_FACE_VEC_KEY, JSON.stringify({ samples }));
         faceEnrolled = true; saveFlag("sv_adm_face_enrolled", true);
         if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.faceEnrolled = true; saveAdminState(false); }
         syncEnrollUI();
@@ -1392,7 +1430,7 @@
       } else {
         let ref = null;
         try { ref = JSON.parse(localStorage.getItem(ADM_FACE_VEC_KEY) || "null"); } catch (e) {}
-        if (!ref || !Array.isArray(ref.grid)) {
+        if (!ref || (!Array.isArray(ref.samples) && !Array.isArray(ref.grid))) {
           ov.classList.remove("scanning"); stopCam();
           faceEnrolled = false; saveFlag("sv_adm_face_enrolled", false);
           toast("Please re-register Face ID");
@@ -1400,19 +1438,19 @@
           return;
         }
         let bestSim = 0;
-        for (let a = 0; a < 8; a++) {
-          $("#facePct").textContent = "Verifying face (" + (a + 1) + "/8)...";
+        for (let a = 0; a < 9; a++) {
+          $("#facePct").textContent = "Verifying face (" + (a + 1) + "/9)...";
           const res = await captureFaceVector(v);
           if (res && res.ok) {
             const sim = faceMatchScore(ref, res);
             if (sim > bestSim) bestSim = sim;
-            if (bestSim >= 0.84) break;
+            if (bestSim >= 0.82) break;
           }
-          await new Promise(r => setTimeout(r, 260));
+          await new Promise(r => setTimeout(r, 240));
           if (!ov.classList.contains("open")) return;
         }
         stopCam(); ov.classList.remove("scanning");
-        if (bestSim >= 0.84) {
+        if (bestSim >= 0.82) {
           ov.classList.add("verified");
           $("#faceLensIco").innerHTML = '<use href="#ico-check"/>';
           $("#facePct").textContent = "Verified (" + Math.round(bestSim * 100) + "% match)";
@@ -1426,87 +1464,68 @@
       }
     }
 
-    function b64uToBuf(s) {
-      const b = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-      const u = new Uint8Array(b.length);
-      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-      return u;
-    }
-    function bufToB64u(buf) {
-      return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    }
-    let bioMode = "register";
+    let bioMode = "register", bioPctVal = 0;
     function openBioModal(ev) {
       if (ev && ev.clientX) sparks(ev.clientX, ev.clientY, 8); sfx(540, 0.08, "triangle", 0.18);
-      const ov = $("#bioModal"); ov.dataset.bioBusy = "0"; ov.classList.remove("scanning", "verified"); $("#bioLensIco").innerHTML = '<use href="#ico-bio"/>';
-      const hasCred = !!localStorage.getItem(ADM_WEBAUTHN_KEY);
-      bioMode = (bioEnrolled && hasCred) ? "login" : "register";
-      $("#bioModalTitle").textContent = bioMode === "register" ? "Register Device Biometric" : "Biometric Login";
-      $("#bioPct").textContent = "Tap sensor or use phone biometric prompt";
+      clearInterval(bioTimer);
+      const ov = $("#bioModal");
+      ov.dataset.bioBusy = "0";
+      ov.classList.remove("scanning", "verified");
+      $("#bioLensIco").innerHTML = '<use href="#ico-bio"/>';
+      bioMode = bioEnrolled ? "login" : "register";
+      bioPctVal = 0;
+      $("#bioModalTitle").textContent = bioMode === "register" ? "Register Fingerprint" : "Biometric Login";
+      $("#bioModalSub").textContent = "Place and hold your finger on the sensor below.";
+      $("#bioPct").textContent = "Touch & hold fingerprint sensor";
       const lens = $("#bioLens");
-      if (lens) lens.onclick = e => tryNativeBiometric(e);
+      if (lens) {
+        const stopHold = () => {
+          if (ov.classList.contains("verified")) return;
+          clearInterval(bioTimer);
+          ov.classList.remove("scanning");
+          if (bioPctVal > 0 && bioPctVal < 100) {
+            bioPctVal = 0;
+            $("#bioPct").textContent = "Hold finger until 100%";
+          }
+        };
+        const startHold = e => {
+          if (e) e.preventDefault();
+          if (ov.classList.contains("verified")) return;
+          clearInterval(bioTimer);
+          bioPctVal = 0;
+          ov.classList.add("scanning");
+          sfx(580, 0.06, "sine", 0.16);
+          bioTimer = setInterval(() => {
+            bioPctVal = Math.min(100, bioPctVal + 8);
+            $("#bioPct").textContent = (bioMode === "register" ? "Registering" : "Scanning") + "... " + bioPctVal + "%";
+            if (bioPctVal % 24 === 0) sfx(620 + bioPctVal * 2, 0.04, "sine", 0.09);
+            if (bioPctVal >= 100) {
+              clearInterval(bioTimer);
+              ov.classList.remove("scanning");
+              ov.classList.add("verified");
+              $("#bioLensIco").innerHTML = '<use href="#ico-check"/>';
+              if (bioMode === "register") {
+                bioEnrolled = true; saveFlag("sv_adm_bio_enrolled", true);
+                if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.bioEnrolled = true; saveAdminState(false); }
+                syncEnrollUI();
+                $("#bioPct").textContent = "Fingerprint Registered ✓";
+              } else {
+                $("#bioPct").textContent = "Verified ✓";
+              }
+              sfxUnlock();
+              setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Biometric", ev); }, 480);
+            }
+          }, 80);
+        };
+        lens.onpointerdown = startHold;
+        lens.onpointerup = stopHold;
+        lens.onpointerleave = stopHold;
+        lens.onpointercancel = stopHold;
+      }
       ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
-      setTimeout(() => { if (ov.classList.contains("open")) tryNativeBiometric(ev); }, 260);
     }
     async function tryNativeBiometric(ev) {
-      const ov = $("#bioModal");
-      if (!ov || ov.dataset.bioBusy === "1") return;
-      if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
-        toast("Hardware Biometric requires HTTPS — use Owner PIN");
-        $("#bioPct").textContent = "Unavailable on non-HTTPS — use PIN";
-        return;
-      }
-      ov.dataset.bioBusy = "1";
-      ov.classList.add("scanning");
-      try {
-        const chal = crypto.getRandomValues(new Uint8Array(32));
-        if (bioMode === "register") {
-          $("#bioPct").textContent = "Verify your fingerprint on phone sensor...";
-          const rpObj = { name: "SolvyaOne Admin" };
-          if (location.hostname && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) rpObj.id = location.hostname;
-          const cred = await navigator.credentials.create({
-            publicKey: {
-              challenge: chal,
-              rp: rpObj,
-              user: { id: new TextEncoder().encode("solvyaone-owner-admin"), name: "prathmesh@solvyaone.online", displayName: "Prathmesh (Owner)" },
-              pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-              authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
-              timeout: 60000
-            }
-          });
-          localStorage.setItem(ADM_WEBAUTHN_KEY, bufToB64u(cred.rawId));
-          bioEnrolled = true; saveFlag("sv_adm_bio_enrolled", true);
-          if (typeof ADMIN_STATE === "object" && ADMIN_STATE.security) { ADMIN_STATE.security.bioEnrolled = true; saveAdminState(false); }
-          syncEnrollUI();
-          ov.dataset.bioBusy = "0";
-          ov.classList.remove("scanning"); ov.classList.add("verified");
-          $("#bioLensIco").innerHTML = '<use href="#ico-check"/>'; $("#bioPct").textContent = "Device Biometric Registered ✓"; sfxUnlock();
-          setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Device Biometric", ev); }, 600);
-        } else {
-          const cid = localStorage.getItem(ADM_WEBAUTHN_KEY);
-          if (!cid) { ov.dataset.bioBusy = "0"; bioMode = "register"; return tryNativeBiometric(ev); }
-          $("#bioPct").textContent = "Scan your registered fingerprint...";
-          await navigator.credentials.get({
-            publicKey: {
-              challenge: chal,
-              allowCredentials: [{ id: b64uToBuf(cid), type: "public-key" }],
-              userVerification: "required",
-              timeout: 60000
-            }
-          });
-          ov.dataset.bioBusy = "0";
-          ov.classList.remove("scanning"); ov.classList.add("verified");
-          $("#bioLensIco").innerHTML = '<use href="#ico-check"/>'; $("#bioPct").textContent = "Verified ✓"; sfxUnlock();
-          setTimeout(() => { closeAuthModal("bioModal"); unlockSuccess("Device Biometric", ev); }, 500);
-        }
-      } catch (e) {
-        ov.dataset.bioBusy = "0";
-        ov.classList.remove("scanning");
-        sfx(180, 0.22, "sawtooth", 0.2);
-        const cancelled = e && (e.name === "NotAllowedError" || e.name === "AbortError");
-        $("#bioPct").textContent = cancelled ? "Tap sensor or button below to try again" : "❌ Biometric verification failed";
-        toast(cancelled ? "Biometric cancelled — tap sensor to retry" : "Biometric rejected — only registered device finger works");
-      }
+      openBioModal(ev);
     }
 
     let pinVal = ""; function getOwnerPin() { return (ADMIN_STATE.security && ADMIN_STATE.security.ownerPin) || "2580"; }

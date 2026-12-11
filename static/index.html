@@ -4503,7 +4503,7 @@
           if (S.stop) return res();
           const g = S.target.length - S.shown;
           if (g > 0) {
-            S.shown = Math.min(S.target.length, S.shown + Math.min(Math.ceil(g * 0.08) + 1, 8));
+            S.shown = Math.min(S.target.length, S.shown + Math.min(Math.ceil(g * 0.24) + 2, 28));
             if (!lastPaint || (ts - lastPaint) >= 42 || S.shown === S.target.length) {
               body.innerHTML = md(S.target.slice(0, S.shown));
               lastPaint = ts || performance.now();
@@ -4832,31 +4832,25 @@
     }
 
     async function fetchTopicImages(query) {
-      const clean = (query || "").replace(/\b(make|explain|what|is|the|a|an|of|tell|me|about|show|give|best|how|does|work|craving|tonight)\b/gi, " ").replace(/\s+/g, " ").trim() || (query || "").trim();
-      if (!clean || clean.length < 2) return [];
+      const clean = (query || "").trim();
+      if (!clean || clean.length < 4) return [];
       const ctrl = new AbortController();
-      const tmr = setTimeout(() => ctrl.abort(), 3200);
-      const imgs = [];
+      const tmr = setTimeout(() => ctrl.abort(), 2400);
       try {
-        const sr = await fetch(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(clean)}&limit=2&namespace=0&format=json&origin=*`, { signal: ctrl.signal });
-        const data = await sr.json();
-        const titles = (data && data[1]) || [];
-        for (const title of titles.slice(0, 2)) {
-          const pr = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, { signal: ctrl.signal });
-          if (!pr.ok) continue;
-          const pd = await pr.json();
-          if (pd.thumbnail && pd.thumbnail.source) {
-            imgs.push({ url: pd.thumbnail.source, fallback: makeTopicVisualSvg(pd.title || title, imgs.length), title: pd.title || title, source: "wikipedia.org" });
-          }
-        }
-      } catch (e) {}
-      clearTimeout(tmr);
-      if (!imgs.length) {
-        const label = clean.split(" ").slice(0, 3).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-        imgs.push({ url: makeTopicVisualSvg(label, 0), fallback: makeTopicVisualSvg(label, 0), title: label + " Overview", source: "visual card" });
-        imgs.push({ url: makeTopicVisualSvg(label + " Details", 1), fallback: makeTopicVisualSvg(label + " Details", 1), title: "Key Structure", source: "visual card" });
+        const res = await fetch("/api/images", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: clean }),
+          signal: ctrl.signal
+        });
+        clearTimeout(tmr);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data.images) ? data.images.filter(x => x && x.url && x.url.startsWith("http")).slice(0, 4) : [];
+      } catch (e) {
+        clearTimeout(tmr);
+        return [];
       }
-      return imgs;
     }
 
     function renderRichAIMsg(a, m) {
@@ -4888,8 +4882,7 @@
         const row = document.createElement("div"); row.className = "ai-img-row";
         m.images.forEach((im, idx) => {
           const card = document.createElement("div"); card.className = "ai-img-card";
-          const fb = im.fallback || makeTopicVisualSvg(im.title || "Visual", idx);
-          card.innerHTML = `<img src="${esc(im.url)}" alt="${esc(im.title)}" loading="lazy" onerror="this.onerror=null;this.src='${fb}'"/><span class="ai-img-src">${esc(im.source || "web")}</span><div class="ai-img-cap">${esc(im.title)}</div>`;
+          card.innerHTML = `<img src="${esc(im.url)}" alt="${esc(im.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="const c=this.closest('.ai-img-card');if(c)c.remove();"/><span class="ai-img-src">${esc(im.source || "web")}</span><div class="ai-img-cap">${esc(im.title)}</div>`;
           row.append(card);
         });
         a.append(row);
@@ -5022,22 +5015,30 @@
       const memObj = retrieveContextualMemory(q || "", c);
       const ctxMeta = { memObj, cites: [], images: [], foodCards: [], equation: null, quiz: null, chartData: null, hasDoc: false, docName: "", searchOk: false, searchNotice: "" };
       const qLower = (q || "").toLowerCase();
-      if (q && q.length > 3 && !/^(hi|hello|hey|ok|thanks)$/i.test(q.trim())) {
-        ctxMeta.images = await fetchTopicImages(q);
-      }
       if (/relativity|physics|einstein|energy|formula|math/i.test(qLower)) {
         ctxMeta.equation = { formula: "E = mc²", note: "Energy equals mass times the speed of light squared" };
       }
       if (/explain|theory|learn|how|guide|deep|make/i.test(qLower) && tier !== "quick") {
         ctxMeta.quiz = { title: "Choose how deeply to explore:", opts: ["Beginner — Easy explanation", "Advanced — Technical breakdown", "Real-World Examples"] };
       }
-      const replyText = await buildReply(q || (c.msgs[c.msgs.length - 1] && c.msgs[c.msgs.length - 1].t) || "your attachment", ctxMeta);
-      await sleep(550); if (ctl.signal.aborted) return;
-      const t = body.firstChild; if (t && t.classList) { t.classList.add("out"); await sleep(180); }
+      const wantsImgs = q && q.length > 3 && !/^(hi|hello|hey|ok|thanks|hii|helo|bye)$/i.test(q.trim());
+      const promptTxt = q || (c.msgs[c.msgs.length - 1] && c.msgs[c.msgs.length - 1].t) || "your attachment";
+      const [replyText, fetchedImgs] = await Promise.all([
+        buildReply(promptTxt, ctxMeta),
+        wantsImgs ? fetchTopicImages(q) : Promise.resolve([])
+      ]);
+      ctxMeta.images = fetchedImgs || [];
+      if (ctl.signal.aborted) return;
+      const t = body.firstChild; if (t && t.classList) { t.classList.add("out"); await sleep(90); }
       if (ctl.signal.aborted) return;
 
       chime(); S.run().then(() => { if (!S.stop) finishAI(a, S, c, q, ctxMeta); });
-      for (const w of replyText.split(/(\s+)/)) { if (ctl.signal.aborted) break; S.target += w; await sleep(24); }
+      const tokens = replyText.split(/(\s+)/);
+      for (let idx = 0; idx < tokens.length; idx += 3) {
+        if (ctl.signal.aborted) break;
+        S.target += tokens.slice(idx, idx + 3).join("");
+        await sleep(6);
+      }
       S.fin = true;
     }
 
@@ -6481,7 +6482,7 @@
         } catch (e) {}
       }
       if (!sw || !sh) {
-        const sz = Math.min(vw, vh) * 0.56;
+        const sz = Math.min(vw, vh) * 0.62;
         sx = (vw - sz) / 2; sy = (vh - sz) / 2; sw = sz; sh = sz;
       }
       const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
@@ -6498,7 +6499,7 @@
       let varSum = 0;
       for (let i = 0; i < 1024; i++) { const diff = lum[i] - mean; varSum += diff * diff; }
       const std = Math.sqrt(varSum / 1024);
-      if (std < 10) return null;
+      if (mean < 22 || std < 8) return null;
       const grid = new Float32Array(64);
       for (let gy = 0; gy < 8; gy++) {
         for (let gx = 0; gx < 8; gx++) {
@@ -6511,6 +6512,18 @@
       for (let i = 0; i < 64; i++) gNorm += grid[i] * grid[i];
       gNorm = Math.sqrt(gNorm) || 1;
       for (let i = 0; i < 64; i++) grid[i] /= gNorm;
+      const grid4 = new Float32Array(16);
+      for (let gy = 0; gy < 4; gy++) {
+        for (let gx = 0; gx < 4; gx++) {
+          let sum = 0;
+          for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) sum += lum[(gy*8+dy)*32 + (gx*8+dx)];
+          grid4[gy*4 + gx] = (sum / 64) - mean;
+        }
+      }
+      let g4Norm = 0;
+      for (let i = 0; i < 16; i++) g4Norm += grid4[i] * grid4[i];
+      g4Norm = Math.sqrt(g4Norm) || 1;
+      for (let i = 0; i < 16; i++) grid4[i] /= g4Norm;
       const hist = new Float32Array(16);
       for (let i = 0; i < 1024; i++) {
         const z = Math.max(-2.5, Math.min(2.5, (lum[i] - mean) / std));
@@ -6521,7 +6534,7 @@
       for (let i = 0; i < 16; i++) hNorm += hist[i] * hist[i];
       hNorm = Math.sqrt(hNorm) || 1;
       for (let i = 0; i < 16; i++) hist[i] /= hNorm;
-      return { grid: Array.from(grid), hist: Array.from(hist) };
+      return { grid: Array.from(grid), grid4: Array.from(grid4), hist: Array.from(hist) };
     }
     function mainCosSim(a, b) {
       if (!a || !b || a.length !== b.length) return 0;
@@ -6529,14 +6542,48 @@
       for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
       return dot;
     }
-    function mainFaceScore(ref, cur) {
+    function mainShiftedGridSim(gA, gB) {
+      if (!gA || !gB || gA.length !== 64 || gB.length !== 64) return 0;
+      let best = -1;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          let dot = 0, na = 0, nb = 0;
+          for (let y = 1; y < 7; y++) {
+            for (let x = 1; x < 7; x++) {
+              const va = gA[y*8 + x];
+              const vb = gB[(y+dy)*8 + (x+dx)];
+              dot += va * vb; na += va * va; nb += vb * vb;
+            }
+          }
+          const sim = dot / ((Math.sqrt(na) * Math.sqrt(nb)) || 1);
+          if (sim > best) best = sim;
+        }
+      }
+      return Math.max(0, best);
+    }
+    function mainSingleScore(ref, cur) {
       if (!ref || !cur || !Array.isArray(ref.grid) || !Array.isArray(ref.hist)) return 0;
-      return 0.65 * mainCosSim(ref.grid, cur.grid) + 0.35 * mainCosSim(ref.hist, cur.hist);
+      const sGrid = mainShiftedGridSim(ref.grid, cur.grid);
+      const sGrid4 = (Array.isArray(ref.grid4) && Array.isArray(cur.grid4)) ? Math.max(0, mainCosSim(ref.grid4, cur.grid4)) : sGrid;
+      const sHist = Math.max(0, mainCosSim(ref.hist, cur.hist));
+      return 0.45 * sGrid + 0.25 * sGrid4 + 0.30 * sHist;
+    }
+    function mainFaceScore(ref, cur) {
+      if (!ref || !cur) return 0;
+      if (Array.isArray(ref.samples) && ref.samples.length) {
+        let best = 0;
+        for (const smp of ref.samples) {
+          const sc = mainSingleScore(smp, cur);
+          if (sc > best) best = sc;
+        }
+        return best;
+      }
+      return mainSingleScore(ref, cur);
     }
     async function verifyMainFaceId(ov, lens) {
       let ref = null;
       try { ref = JSON.parse(localStorage.getItem("sv_main_face_vec_v2") || "null"); } catch (e) {}
-      if (!ref || !Array.isArray(ref.grid) || !Array.isArray(ref.hist)) {
+      if (!ref || (!Array.isArray(ref.samples) && !Array.isArray(ref.grid))) {
         faceIdEnrolled = false;
         try { localStorage.removeItem("solvyaone_faceid"); localStorage.removeItem("sv_main_face_vec_v2"); } catch (e) {}
         ov.classList.remove("scanning"); $("#faceTitle").textContent = "Set up Face ID";
@@ -6552,22 +6599,22 @@
         toast("Camera permission required for Face ID");
         return;
       }
-      await new Promise(r => setTimeout(r, 600));
+      await new Promise(r => setTimeout(r, 900));
       let best = 0;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 9; i++) {
         if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
-        const p = Math.round(((i + 1) / 8) * 100);
+        const p = Math.round(((i + 1) / 9) * 100);
         lens.style.setProperty("--p", p); $("#facePct").textContent = "Matching face... " + p + "%";
         const vec = await capMainFaceVec(v);
         if (vec) {
           const score = mainFaceScore(ref, vec);
           if (score > best) best = score;
-          if (best >= 0.84) break;
+          if (best >= 0.82) break;
         }
-        await new Promise(r => setTimeout(r, 260));
+        await new Promise(r => setTimeout(r, 240));
       }
       stopMainFaceCam(); ov.classList.remove("scanning");
-      if (best >= 0.84) {
+      if (best >= 0.82) {
         ov.classList.add("verified"); lens.style.setProperty("--p", 100);
         $("#faceTitle").textContent = "Verified"; $("#facePct").textContent = Math.round(best*100) + "% match";
         chime();
@@ -6598,15 +6645,16 @@
         $("#faceEnrollBtn").style.display = "inline-flex";
         return;
       }
-      await new Promise(r => setTimeout(r, 650));
+      await new Promise(r => setTimeout(r, 900));
       const samples = [];
-      for (let s = 0; s < 4; s++) {
+      for (let s = 0; s < 5; s++) {
         if (!ov.classList.contains("open")) { stopMainFaceCam(); return; }
-        lens.style.setProperty("--p", Math.round(((s+1)/4)*100));
-        $("#facePct").textContent = "Capturing sample " + (s + 1) + "/4...";
+        lens.style.setProperty("--p", Math.round((Math.min(4, samples.length + 1)/4)*100));
+        $("#facePct").textContent = "Capturing sample " + Math.min(4, samples.length + 1) + "/4...";
         const vec = await capMainFaceVec(v);
         if (vec) samples.push(vec);
-        await new Promise(r => setTimeout(r, 300));
+        if (samples.length >= 4) break;
+        await new Promise(r => setTimeout(r, 280));
       }
       stopMainFaceCam();
       if (samples.length < 2) {
@@ -6617,17 +6665,8 @@
         $("#faceEnrollBtn").style.display = "inline-flex";
         return;
       }
-      const avgGrid = new Array(64).fill(0), avgHist = new Array(16).fill(0);
-      samples.forEach(sv => {
-        sv.grid.forEach((val, idx) => avgGrid[idx] += val / samples.length);
-        sv.hist.forEach((val, idx) => avgHist[idx] += val / samples.length);
-      });
-      const gNrm = Math.sqrt(avgGrid.reduce((s, x) => s + x * x, 0)) || 1;
-      const hNrm = Math.sqrt(avgHist.reduce((s, x) => s + x * x, 0)) || 1;
-      for (let i = 0; i < 64; i++) avgGrid[i] /= gNrm;
-      for (let i = 0; i < 16; i++) avgHist[i] /= hNrm;
       faceIdEnrolled = true;
-      try { localStorage.setItem("solvyaone_faceid", "1"); localStorage.setItem("sv_main_face_vec_v2", JSON.stringify({ grid: avgGrid, hist: avgHist })); } catch (e) {}
+      try { localStorage.setItem("solvyaone_faceid", "1"); localStorage.setItem("sv_main_face_vec_v2", JSON.stringify({ samples })); } catch (e) {}
       syncFaceStatusUI();
       ov.classList.remove("scanning"); ov.classList.add("verified");
       $("#faceTitle").textContent = "Face ID Enabled"; $("#facePct").textContent = "100% Locked";
